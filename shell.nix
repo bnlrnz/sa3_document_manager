@@ -1,0 +1,12 @@
+{ pkgs ? import <nixpkgs> {} }:
+pkgs.mkShell {
+  buildInputs = [
+    pkgs.python313
+    pkgs.python313Packages.pandas
+    pkgs.python313Packages.openpyxl
+    pkgs.python313Packages.pathlib2
+    pkgs.python313Packages.requests
+  ];
+  shellHook = ''
+  '';
+}
