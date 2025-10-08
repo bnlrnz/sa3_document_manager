@@ -53,7 +53,8 @@ class SA3GuiApp:
         documents_frame = ttk.Frame(root, padding=10)
         documents_frame.pack(fill=tk.BOTH, expand=True)
 
-        ttk.Label(documents_frame, text="Filtered Documents Overview:").pack(anchor=tk.W)
+        self.filtered_documents_num = tk.Label(documents_frame, text="Filtered Documents: 0")
+        self.filtered_documents_num.pack(anchor=tk.W)
         self.docs_overview = scrolledtext.ScrolledText(documents_frame, height=15)
         self.docs_overview.pack(fill=tk.BOTH, expand=True, pady=5)
 
@@ -83,12 +84,11 @@ class SA3GuiApp:
             self.filter_options_text.config(state='normal')
             self.filter_options_text.delete('1.0', tk.END)
             options = self.manager.get_filter_options()
-            agenda_items = options.get("agenda_items", [])
-            agenda_descs = options.get("agenda_descriptions", [])
+            agenda_items = options.get("agenda", [])
+            agenda_descs = options.get("agenda_desc", [])
             self.filter_options_text.insert(tk.END, "Agenda item | Agenda Description\n")
             for item, desc in zip(agenda_items, agenda_descs):
                 self.filter_options_text.insert(tk.END, f"  {item} | {desc}\n")
-            self.filter_options_text.insert(tk.END, "\nOther filter options:\n")
             for key, vals in options.items():
                 self.filter_options_text.insert(tk.END, f"{key}:\n")
                 # Show example or first 10 options
@@ -149,7 +149,7 @@ class SA3GuiApp:
                 self.docs_overview.insert(tk.END, f"\n...and {len(filtered_df) - 50} more documents.\n")
         except Exception as e:
             messagebox.showerror("Filter Error", str(e))
-            
+
         self.update_status()
 
     def download_documents(self):
@@ -226,12 +226,13 @@ class SA3GuiApp:
             info = [
                 f"Meeting: {self.manager.current_meeting or 'Not selected'}",
                 f"Documents loaded: {len(self.manager.documents_df) if self.manager.documents_df is not None else 0}",
-                f"Filtered documents: {len(self.manager.filtered_documents) if hasattr(self.manager, 'filtered_documents') and self.manager.filtered_documents is not None else 0}",
                 f"My company: {self.manager.my_company}",
             ]
             self.status_text.config(text="   ".join(info))
         except Exception:
             self.status_text.config(text="Cannot retrieve status.")
+            
+        self.filtered_documents_num.config(text=f"Filtered documents: {len(self.manager.filtered_documents) if hasattr(self.manager, 'filtered_documents') and self.manager.filtered_documents is not None else 0}")
 
 if __name__ == "__main__":
     root = tk.Tk()
