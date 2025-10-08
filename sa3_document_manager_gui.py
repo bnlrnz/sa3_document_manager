@@ -36,8 +36,8 @@ class SA3GuiApp:
 
         # Filter Options - larger box, pairs agenda item & description
         ttk.Label(filter_frame, text="Filter Options:").pack(anchor=tk.W)
-        self.filter_options_text = scrolledtext.ScrolledText(filter_frame, height=20, state='disabled')
-        self.filter_options_text.pack(fill=tk.X, pady=5)
+        self.filter_options_text = scrolledtext.ScrolledText(filter_frame, state='disabled')
+        self.filter_options_text.pack(fill=tk.BOTH, pady=5, expand=True)
 
         ttk.Label(filter_frame, text="Enter Filter:").pack(anchor=tk.W)
         self.filter_entry = tk.Text(filter_frame, height=4)
@@ -84,13 +84,19 @@ class SA3GuiApp:
             self.filter_options_text.config(state='normal')
             self.filter_options_text.delete('1.0', tk.END)
             options = self.manager.get_filter_options()
+            self.manager.documents_df
             agenda_items = options.get("agenda", [])
-            agenda_descs = options.get("agenda_desc", [])
-            self.filter_options_text.insert(tk.END, "Agenda item | Agenda Description\n")
+            agenda_descs = []
+            for ai in agenda_items:
+                rows = self.manager.documents_df.loc[self.manager.documents_df['Agenda item'] == ai]
+                agenda_descs.append(rows.iloc[0]["Agenda item description"])
+            self.filter_options_text.insert(tk.END, "agenda:\tagenda_desc:\n")
             for item, desc in zip(agenda_items, agenda_descs):
-                self.filter_options_text.insert(tk.END, f"  {item} | {desc}\n")
+                self.filter_options_text.insert(tk.END, f"{item} \t {desc}\n")
             for key, vals in options.items():
-                self.filter_options_text.insert(tk.END, f"{key}:\n")
+                if "agenda" in key:
+                    continue
+                self.filter_options_text.insert(tk.END, f"\n{key}:\n")
                 # Show example or first 10 options
                 if vals:
                     if isinstance(vals, list):
@@ -227,14 +233,13 @@ class SA3GuiApp:
         try:
             info = [
                 f"Meeting: {self.manager.current_meeting or 'Not selected'}",
-                f"Documents loaded: {len(self.manager.documents_df) if self.manager.documents_df is not None else 0}",
-                f"My company: {self.manager.my_company}",
+                f"Indexed Documents: {len(self.manager.documents_df) if self.manager.documents_df is not None else 0}",
             ]
             self.status_text.config(text="   ".join(info))
         except Exception:
             self.status_text.config(text="Cannot retrieve status.")
             
-        self.filtered_documents_num.config(text=f"Filtered documents: {len(self.manager.filtered_documents) if hasattr(self.manager, 'filtered_documents') and self.manager.filtered_documents is not None else 0}")
+        self.filtered_documents_num.config(text=f"Filtered Documents: {len(self.manager.filtered_documents) if hasattr(self.manager, 'filtered_documents') and self.manager.filtered_documents is not None else 0}")
 
 if __name__ == "__main__":
     root = tk.Tk()
