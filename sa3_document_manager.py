@@ -859,8 +859,6 @@ def print_banner():
     """Print application banner"""
     print("\n" + "="*70)
     print("         3GPP SA3 Meeting Document Management Tool")
-    print("      Version 3.5 - Final Production with Enhanced Keyword Filtering")
-    print("          Direct connection to www.3gpp.org FTP server")
     print("="*70)
 
 def main_interactive():
@@ -868,8 +866,6 @@ def main_interactive():
     Main interactive CLI for the SA3 Document Manager with FTP and BSI integration
     """
     print_banner()
-    print("Welcome! This version uses direct FTP connection to 3GPP servers.")
-    print("NO SAMPLE DATA - Real FTP data only.")
     print(f"Default company: {SA3DocumentManager().my_company}")
     print("🚀 Enhanced keyword filtering with quoted strings support!")
     print("Type 'help' for available commands or 'quit' to exit.")
@@ -891,14 +887,14 @@ Available Commands:
     select <meeting>              - Select meeting & auto-download index (e.g., 'select 124')
     get_index                     - Auto-detect and download Excel index file
     get_index <filename>          - Download specific index file by name
-    filter_options                - Show available filter options
+    filter                        - Show available filter options
     filter <criteria>             - Apply filters (see enhanced options below)
+    filter_clear                 - Clear current filters
     show [n]                     - Show filtered results (default: 10 rows)
     table_own                    - Create table for {manager.my_company} contributions from current filter
     table_others                 - Create table for all contributions excluding {manager.my_company}
     table                        - Create table for all current filtered contributions
     download-docs [path]         - Download filtered documents via FTP
-    filter_clear                 - Clear current filters
     refresh                      - Refresh meeting list from FTP server
     status                       - Show current status
     help                         - Show this help message
@@ -969,32 +965,29 @@ BSI Integration:
                     print("💡 Make sure you have selected a valid meeting with 'select <meeting>'")
                     print("💡 Or try specifying the exact filename: 'get_index <filename.xlsx>'")
 
-            elif command.lower() == 'filter_options':
-                try:
-                    options = manager.get_filter_options()
-                    for key, values in options.items():
-                        if values:  # Only show categories that have data
-                            if key in ['title_keywords', 'agenda_desc_keywords']:
-                                print(f"\n{key.replace('_', ' ').title()}:")
-                                for instruction in values:
-                                    print(f"  • {instruction}")
-                            else:
-                                print(f"\n{key.replace('_', ' ').title()}:")
-                                for value in values[:15]:
-                                    print(f"  • {value}")
-                                if len(values) > 15:
-                                    print(f"  ... and {len(values)-15} more")
-                        else:
-                            print(f"\n{key.replace('_', ' ').title()}: (no data available)")
-                except Exception as e:
-                    print(f"❌ Error getting filter options: {str(e)}")
-
             elif command.lower().startswith('filter'):
                 try:
                     filter_params = command[6:].strip()
                     
                     if not filter_params:
-                        print("❌ No filter parameters provided")
+                        try:
+                            options = manager.get_filter_options()
+                            for key, values in options.items():
+                                if values:  # Only show categories that have data
+                                    if key in ['title_keywords', 'agenda_desc_keywords']:
+                                        print(f"\n{key.replace('_', ' ').title()}:")
+                                        for instruction in values:
+                                            print(f"  • {instruction}")
+                                    else:
+                                        print(f"\n{key.replace('_', ' ').title()}:")
+                                        for value in values[:15]:
+                                            print(f"  • {value}")
+                                        if len(values) > 15:
+                                            print(f"  ... and {len(values)-15} more")
+                                else:
+                                    print(f"\n{key.replace('_', ' ').title()}: (no data available)")
+                        except Exception as e:
+                            print(f"❌ Error getting filter options: {str(e)}")
                         continue
                     
                     # Check if it contains boolean operators
