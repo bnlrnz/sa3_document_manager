@@ -145,7 +145,7 @@ class SA3GuiApp:
             filtered_df = self.manager.apply_boolean_filters(filter_text)
             filtered_df = self.manager.get_sorted_df(filtered_df)
             self.manager.filtered_documents = filtered_df
-
+            self.manager.filter_params = filter_text
             self.docs_overview.delete('1.0', tk.END)
             if filtered_df.empty:
                 self.docs_overview.insert(tk.END, "No documents match the filter.\n")
