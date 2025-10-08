@@ -51,6 +51,7 @@ class SA3DocumentManager:
         self.meeting_ftp_path = None
         self.filtered_documents = None
         self.cached_meetings = None
+        self.filter_params = None
 
     def connect_ftp(self, timeout: int = 30) -> ftplib.FTP:
         """
@@ -542,7 +543,7 @@ class SA3DocumentManager:
         markdown = f"# {final_title} - {self.current_meeting}\n\n"
         markdown += f"Generated on: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n"
         markdown += f"Data source: 3GPP FTP Server ({self.ftp_server})\n"
-        markdown += f"My company: {self.my_company}\n\n"
+        markdown += f"Filter: {self.filter_params}\n\n"
         markdown += f"Total contributions: {len(filtered_docs)}\n\n"
 
         # Define standard columns and check which are available
@@ -557,10 +558,12 @@ class SA3DocumentManager:
         # Create table rows
         for _, doc in filtered_docs.iterrows():
             row_values = []
-            for col in available_cols:
+            for idx, col in enumerate(available_cols):
                 value = str(doc[col]) if pd.notna(doc[col]) else ''
                 # Escape pipe characters
                 value = value.replace('|', '\|')
+                if idx == 0: # TDoc column
+                    value = f"[{value}]({self.meeting_ftp_path}/{value}.zip)"
                 row_values.append(value)
 
             # Add empty comment and status columns
@@ -992,7 +995,7 @@ BSI Integration:
             elif command.lower().startswith('filter'):
                 try:
                     filter_params = command[6:].strip()
-                    
+                    manager.filter_params = filter_params
                     if not filter_params:
                         try:
                             options = manager.get_filter_options()
