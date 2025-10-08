@@ -6,6 +6,7 @@ pkgs.mkShell {
     pkgs.python313Packages.openpyxl
     pkgs.python313Packages.pathlib2
     pkgs.python313Packages.requests
+    pkgs.python313Packages.tkinter
   ];
   shellHook = ''
   '';
