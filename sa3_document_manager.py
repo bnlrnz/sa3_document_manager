@@ -1026,7 +1026,7 @@ BSI Integration:
                     
                     if len(manager.filtered_documents) > 0:
                         # sort the filtered docs by agenda item -> spec -> tdoc num
-                        manager.filtered_documents = get_sorted_df(manager.filtered_documents)
+                        manager.filtered_documents = manager.get_sorted_df(manager.filtered_documents)
                     
                         print("\nFirst 5 results:")
                         available_cols = [col for col in ['TDoc', 'Title', 'Source', 'Agenda Item'] 
