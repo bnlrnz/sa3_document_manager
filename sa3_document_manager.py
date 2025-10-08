@@ -306,6 +306,19 @@ class SA3DocumentManager:
 
                     # Load into DataFrame
                     self.documents_df = pd.read_excel(local_filename)
+                    
+                    p = re.compile(r"((TR)?|(TS)?)( )?\d{2}\.\d{3}")
+                    
+                    for index, row in self.documents_df.iterrows():
+                        if isinstance(row['Spec'], float): # falls back to float NaN if empty
+                            result = p.search(row['Title'])
+                            if result is None:
+                                continue
+                            try:
+                                row['Spec'] = result.group(0)
+                            except Exception as e:
+                                print(e)
+                            
                     print(f"✅ Successfully downloaded and loaded {filename_to_download}")
                     print(f"   Found {len(self.documents_df)} documents")
                     print(f"   Columns: {list(self.documents_df.columns)}")
