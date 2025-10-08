@@ -49,6 +49,7 @@ class SA3DocumentManager:
         self.current_meeting = None
         self.documents_df = None
         self.meeting_ftp_path = None
+        self.meeting_https_path = None
         self.filtered_documents = None
         self.cached_meetings = None
         self.filter_params = None
@@ -193,6 +194,7 @@ class SA3DocumentManager:
 
         self.current_meeting = meeting_identifier
         self.meeting_ftp_path = f"{self.base_ftp_path}/{meeting_identifier}/Docs"
+        self.meeting_https_path = f"https://{self.ftp_server}/ftp{self.base_ftp_path}/{meeting_identifier}/Docs"
 
         print(f"✅ Selected meeting: {self.current_meeting}")
         print(f"   FTP path: {self.ftp_server}{self.meeting_ftp_path}")
@@ -563,7 +565,7 @@ class SA3DocumentManager:
                 # Escape pipe characters
                 value = value.replace('|', '\|')
                 if idx == 0: # TDoc column
-                    value = f"[{value}]({self.meeting_ftp_path}/{value}.zip)"
+                    value = f"[{value}]({self.meeting_https_path}/{value}.zip)"
                 row_values.append(value)
 
             # Add empty comment and status columns

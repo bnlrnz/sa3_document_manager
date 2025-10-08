@@ -2,8 +2,13 @@ import tkinter as tk
 from tkinter import ttk, messagebox, scrolledtext
 from threading import Thread
 
+import webbrowser
+
 # Make sure the SA3DocumentManager class is accessible
 from sa3_document_manager import SA3DocumentManager
+
+def open_url(url):
+    webbrowser.open(url)
 
 class SA3GuiApp:
     def __init__(self, root):
@@ -150,9 +155,20 @@ class SA3GuiApp:
             if filtered_df.empty:
                 self.docs_overview.insert(tk.END, "No documents match the filter.\n")
                 return
+            index = 0
             for idx, row in filtered_df.head(50).iterrows():  # Show first 50 entries
                 brief = f"{row.get('TDoc','')} | {row.get('Agenda item','')} | {row.get('Title','')} | {row.get('Source','')}\n"
                 self.docs_overview.insert(tk.END, brief)
+                
+                # add hyperlink
+                index = index + 1 # current line, idx is a hashable
+                tag = f"hyperlink{index}"
+                self.docs_overview.tag_configure(tag, foreground="blue", underline=True)
+                url = f"{self.manager.meeting_https_path}/{row.get('TDoc','')}.zip"
+                self.docs_overview.tag_bind(tag, "<Button-1>", lambda _, url=url: open_url(url))
+                hyperlink_start = f"{index}.0"
+                hyperlink_end = f"{index}.0 + 9c"
+                self.docs_overview.tag_add(tag, hyperlink_start, hyperlink_end)
             if len(filtered_df) > 50:
                 self.docs_overview.insert(tk.END, f"\n...and {len(filtered_df) - 50} more documents.\n")
         except Exception as e:
