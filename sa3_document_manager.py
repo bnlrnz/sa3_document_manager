@@ -732,7 +732,7 @@ class SA3DocumentManager:
             'title': 'Title',
             'agenda_desc': 'Agenda item description', 
             'source': 'Source',
-            'agenda': 'Agenda Item',
+            'agenda': 'Agenda item',
             'spec': 'Spec',
             'type': 'Type',
             'release': 'Release',
@@ -1052,7 +1052,7 @@ BSI Integration:
                     rows = 10 if len(parts) == 1 else int(parts[1])
 
                     # Use available columns
-                    preferred_cols = ['TDoc', 'Title', 'Source', 'Type', 'Agenda Item']
+                    preferred_cols = ['TDoc', 'Title', 'Source', 'Type', 'Agenda item']
                     available_cols = [col for col in preferred_cols if col in manager.filtered_documents.columns]
                     if not available_cols:
                         available_cols = manager.filtered_documents.columns[:5].tolist()
