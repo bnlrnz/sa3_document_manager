@@ -358,15 +358,14 @@ class SA3DocumentManager:
             raise Exception("No document data loaded. Please select a meeting first (index will auto-download).")
 
         return {
-            'agenda_items': sorted(self.documents_df['Agenda item'].dropna().unique().tolist()) if 'Agenda item' in self.documents_df.columns else [],
-            'agenda_descriptions': sorted([desc for desc in self.documents_df['Agenda item description'].dropna().unique().tolist() if desc]) if 'Agenda item description' in self.documents_df.columns else [],
-            'sources': sorted(self.documents_df['Source'].dropna().unique().tolist()) if 'Source' in self.documents_df.columns else [],
-            'types': sorted(self.documents_df['Type'].dropna().unique().tolist()) if 'Type' in self.documents_df.columns else [],
-            'releases': sorted([r for r in self.documents_df['Release'].dropna().unique().tolist() if r]) if 'Release' in self.documents_df.columns else [],
-            'specs': sorted([s for s in self.documents_df['Spec'].dropna().unique().tolist() if s]) if 'Spec' in self.documents_df.columns else [],
-            'work_items': sorted([wi for wi in self.documents_df['Related WIs'].dropna().unique().tolist() if wi]) if 'Related WIs' in self.documents_df.columns else [],
-            'title_keywords': ['Use: title=keyword1,keyword2 or title="multi word keyword"'],
-            'agenda_desc_keywords': ['Use: agenda_desc=keyword1,keyword2 or agenda_desc="multi word keyword"']
+            'agenda': sorted(self.documents_df['Agenda item'].dropna().unique().tolist()) if 'Agenda item' in self.documents_df.columns else [],
+            'agenda_desc': sorted([desc for desc in self.documents_df['Agenda item description'].dropna().unique().tolist() if desc]) if 'Agenda item description' in self.documents_df.columns else [],
+            'source': sorted(self.documents_df['Source'].dropna().unique().tolist()) if 'Source' in self.documents_df.columns else [],
+            'type': sorted(self.documents_df['Type'].dropna().unique().tolist()) if 'Type' in self.documents_df.columns else [],
+            'release': sorted([r for r in self.documents_df['Release'].dropna().unique().tolist() if r]) if 'Release' in self.documents_df.columns else [],
+            'spec': sorted([s for s in self.documents_df['Spec'].dropna().unique().tolist() if s]) if 'Spec' in self.documents_df.columns else [],
+            'wi': sorted([wi for wi in self.documents_df['Related WIs'].dropna().unique().tolist() if wi]) if 'Related WIs' in self.documents_df.columns else [],
+            'title': ['Use: title=keyword1,keyword2 or title="multi word keyword"'],
         }
 
     def parse_filter_keywords(self, filter_value: str) -> List[str]:
@@ -437,12 +436,12 @@ class SA3DocumentManager:
         filtered_df = self.documents_df.copy()
 
         # Apply agenda item filter
-        if filters.get('agenda_items') and 'Agenda item' in filtered_df.columns:
-            filtered_df = filtered_df[filtered_df['Agenda item'].isin(filters['agenda_items'])]
+        if filters.get('agenda') and 'Agenda item' in filtered_df.columns:
+            filtered_df = filtered_df[filtered_df['Agenda item'].isin(filters['agenda'])]
 
         # Apply agenda description keyword filter
-        if filters.get('agenda_desc_keywords') and 'Agenda item description' in filtered_df.columns:
-            keywords = filters['agenda_desc_keywords']
+        if filters.get('agenda_desc') and 'Agenda item description' in filtered_df.columns:
+            keywords = filters['agenda_desc']
             if isinstance(keywords, str):
                 keywords = self.parse_filter_keywords(keywords)
             elif isinstance(keywords, list) and len(keywords) == 1:
@@ -453,13 +452,13 @@ class SA3DocumentManager:
                 filtered_df = filtered_df[filtered_df['Agenda item description'].str.contains(pattern, case=False, na=False)]
 
         # Apply source filter
-        if filters.get('sources') and 'Source' in filtered_df.columns:
-            source_pattern = '|'.join(re.escape(source) for source in filters['sources'])
+        if filters.get('source') and 'Source' in filtered_df.columns:
+            source_pattern = '|'.join(re.escape(source) for source in filters['source'])
             filtered_df = filtered_df[filtered_df['Source'].str.contains(source_pattern, case=False, na=False)]
 
         # Apply keyword filter in title with quoted string support
-        if filters.get('title_keywords') and 'Title' in filtered_df.columns:
-            keywords = filters['title_keywords']
+        if filters.get('title') and 'Title' in filtered_df.columns:
+            keywords = filters['title']
             if isinstance(keywords, str):
                 keywords = self.parse_filter_keywords(keywords)
             elif isinstance(keywords, list) and len(keywords) == 1:
@@ -470,24 +469,24 @@ class SA3DocumentManager:
                 filtered_df = filtered_df[filtered_df['Title'].str.contains(pattern, case=False, na=False)]
 
         # Apply related WI filter
-        if filters.get('related_wis') and 'Related WIs' in filtered_df.columns:
-            wi_filter = filters['related_wis']
+        if filters.get('wi') and 'Related WIs' in filtered_df.columns:
+            wi_filter = filters['wi']
             if isinstance(wi_filter, str):
                 wi_filter = [wi_filter]
             pattern = '|'.join(re.escape(wi) for wi in wi_filter)
             filtered_df = filtered_df[filtered_df['Related WIs'].str.contains(pattern, case=False, na=False)]
 
         # Apply spec filter
-        if filters.get('specs') and 'Spec' in filtered_df.columns:
-            filtered_df = filtered_df[filtered_df['Spec'].isin(filters['specs'])]
+        if filters.get('spec') and 'Spec' in filtered_df.columns:
+            filtered_df = filtered_df[filtered_df['Spec'].isin(filters['spec'])]
 
         # Apply type filter
-        if filters.get('types') and 'Type' in filtered_df.columns:
-            filtered_df = filtered_df[filtered_df['Type'].isin(filters['types'])]
+        if filters.get('type') and 'Type' in filtered_df.columns:
+            filtered_df = filtered_df[filtered_df['Type'].isin(filters['type'])]
 
         # Apply release filter
-        if filters.get('releases') and 'Release' in filtered_df.columns:
-            filtered_df = filtered_df[filtered_df['Release'].isin(filters['releases'])]
+        if filters.get('release') and 'Release' in filtered_df.columns:
+            filtered_df = filtered_df[filtered_df['Release'].isin(filters['release'])]
 
         return filtered_df
 
@@ -806,21 +805,21 @@ class SA3DocumentManager:
                     key, value = param.split('=', 1)
                     
                     if key == 'agenda':
-                        filters['agenda_items'] = [v.strip() for v in value.split(',')]
+                        filters['agenda'] = [v.strip() for v in value.split(',')]
                     elif key == 'agenda_desc':
-                        filters['agenda_desc_keywords'] = value
+                        filters['agenda_desc'] = value
                     elif key == 'source':
-                        filters['sources'] = [v.strip() for v in value.split(',')]
+                        filters['source'] = [v.strip() for v in value.split(',')]
                     elif key == 'title':
-                        filters['title_keywords'] = value
+                        filters['title'] = value
                     elif key == 'wi':
-                        filters['related_wis'] = [v.strip() for v in value.split(',')]
+                        filters['wi'] = [v.strip() for v in value.split(',')]
                     elif key == 'spec':
-                        filters['specs'] = [v.strip() for v in value.split(',')]
+                        filters['spec'] = [v.strip() for v in value.split(',')]
                     elif key == 'type':
-                        filters['types'] = [v.strip() for v in value.split(',')]
+                        filters['type'] = [v.strip() for v in value.split(',')]
                     elif key == 'release':
-                        filters['releases'] = [v.strip() for v in value.split(',')]
+                        filters['release'] = [v.strip() for v in value.split(',')]
             
             return self.apply_filters_with_or_logic(filters)
         except Exception:
@@ -834,24 +833,24 @@ class SA3DocumentManager:
         conditions = []
         
         # Create conditions for each filter type
-        if filters.get('agenda_items') and 'Agenda item' in self.documents_df.columns:
-            condition = self.documents_df['Agenda item'].isin(filters['agenda_items'])
+        if filters.get('agenda') and 'Agenda item' in self.documents_df.columns:
+            condition = self.documents_df['Agenda item'].isin(filters['agenda'])
             conditions.append(condition)
         
-        if filters.get('agenda_desc_keywords') and 'Agenda item description' in self.documents_df.columns:
-            keywords = self.parse_filter_keywords(filters['agenda_desc_keywords'])
+        if filters.get('agenda_desc') and 'Agenda item description' in self.documents_df.columns:
+            keywords = self.parse_filter_keywords(filters['agenda_desc'])
             if keywords:
                 pattern = '|'.join(re.escape(kw) for kw in keywords)
                 condition = self.documents_df['Agenda item description'].str.contains(pattern, case=False, na=False)
                 conditions.append(condition)
         
-        if filters.get('sources') and 'Source' in self.documents_df.columns:
-            source_pattern = '|'.join(re.escape(source) for source in filters['sources'])
+        if filters.get('source') and 'Source' in self.documents_df.columns:
+            source_pattern = '|'.join(re.escape(source) for source in filters['source'])
             condition = self.documents_df['Source'].str.contains(source_pattern, case=False, na=False)
             conditions.append(condition)
         
-        if filters.get('title_keywords') and 'Title' in self.documents_df.columns:
-            keywords = self.parse_filter_keywords(filters['title_keywords'])
+        if filters.get('title') and 'Title' in self.documents_df.columns:
+            keywords = self.parse_filter_keywords(filters['title'])
             if keywords:
                 pattern = '|'.join(re.escape(kw) for kw in keywords)
                 condition = self.documents_df['Title'].str.contains(pattern, case=False, na=False)
@@ -987,7 +986,7 @@ BSI Integration:
                             options = manager.get_filter_options()
                             for key, values in options.items():
                                 if values:  # Only show categories that have data
-                                    if key in ['title_keywords', 'agenda_desc_keywords']:
+                                    if key in ['title', 'agenda_desc']:
                                         print(f"\n{key.replace('_', ' ').title()}:")
                                         for instruction in values:
                                             print(f"  • {instruction}")
