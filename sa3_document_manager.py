@@ -1236,7 +1236,7 @@ def main():
     parser.add_argument('--meeting', help='Meeting identifier to select (will auto-download index)')
     parser.add_argument('--company', help='Company name for table generation (default: BSI)')
     parser.add_argument('--index-file', help='Custom index file name/path')
-    parser.add_argument('--filter', help='filter to apply')
+    parser.add_argument('--filter', help='filter to apply (e.g. --filter source=bsi, --filter="source=bsi&title=cool")')
 
     args = parser.parse_args()
 
