@@ -1236,7 +1236,7 @@ def main():
     parser.add_argument('--meeting', help='Meeting identifier to select (will auto-download index)')
     parser.add_argument('--company', help='Company name for table generation (default: BSI)')
     parser.add_argument('--index-file', help='Custom index file name/path')
-    parser.add_argument('--exclude-own', action='store_true', help='Create table excluding own company (BSI)')
+    parser.add_argument('--filter', help='filter to apply')
 
     args = parser.parse_args()
 
@@ -1255,17 +1255,16 @@ def main():
 
                 company = args.company or manager.my_company
 
-                if args.exclude_own:
-                    markdown_content = manager.create_contribution_table(
-                        manager.documents_df, 
-                        exclude_own=True,
-                        table_title=f"Other Companies' Contributions (excluding {manager.my_company})"
-                    )
-                else:
-                    markdown_content = manager.create_contribution_table(
-                        manager.documents_df,
-                        company_name=company
-                    )
+                manager.filtered_documents = manager.documents_df
+
+                if args.filter:
+                    manager.filter_params = args.filter
+                    manager.filtered_documents = manager.apply_boolean_filters(args.filter)
+    
+                markdown_content = manager.create_contribution_table(
+                    manager.filtered_documents,
+                    company_name=company
+                )
 
                 filename = manager.save_markdown_table(markdown_content)
                 print(f"Created {filename}")
