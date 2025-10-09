@@ -99,14 +99,19 @@ class SA3GuiApp:
             for item, desc in zip(agenda_items, agenda_descs):
                 self.filter_options_text.insert(tk.END, f"{item} \t {desc}\n")
             for key, vals in options.items():
+                # skip agernda items and descriptions, this is already done above
                 if "agenda" in key:
                     continue
                 self.filter_options_text.insert(tk.END, f"\n{key}:\n")
-                # Show example or first 10 options
+                # split the sources
+                if "source" in key:
+                    vals = [v.split(",") for v in vals]
+                    vals = [source for sources in vals for source in sources]
                 if vals:
+                    vals = sorted(list(set(vals)))
                     if isinstance(vals, list):
-                        sample_vals = vals[:10]
-                        self.filter_options_text.insert(tk.END, "  " + ", ".join(str(v) for v in sample_vals) + ("\n" if len(vals) <= 10 else " ...\n"))
+                        sample_vals = vals[:50]
+                        self.filter_options_text.insert(tk.END, "  " + ", ".join(str(v) for v in sample_vals) + ("\n" if len(vals) <= 50 else " ...\n"))
                     else:
                         self.filter_options_text.insert(tk.END, f"  {vals}\n")
                 else:
