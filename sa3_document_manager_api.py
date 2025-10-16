@@ -77,8 +77,6 @@ def get_table():
         {
             "meeting_number": 124,  # or "TSGS3_124_Wuhan"
             "filter": "title=SCAS & source=Nokia",  # optional
-            "company": "BSI",  # optional, defaults to BSI
-            "exclude_own": false  # optional, defaults to false
         }
     
     Returns:
@@ -95,8 +93,6 @@ def get_table():
         
         meeting_number = data.get('meeting_number')
         filter_str = data.get('filter', '')
-        company = data.get('company', manager.my_company)
-        exclude_own = data.get('exclude_own', False)
         
         if not meeting_number:
             return jsonify({
@@ -127,25 +123,10 @@ def get_table():
         # Generate table
         logger.info(f"Generating table for {len(filtered_docs)} documents")
         
-        if exclude_own:
-            table_title = f"Other Companies' Contributions (excluding {manager.my_company})"
-            markdown_table = manager.create_contribution_table(
-                filtered_docs,
-                exclude_own=True,
-                table_title=table_title
-            )
-        elif company:
-            table_title = f"{company} Contributions"
-            markdown_table = manager.create_contribution_table(
-                filtered_docs,
-                company_name=company,
-                table_title=table_title
-            )
-        else:
-            markdown_table = manager.create_contribution_table(
-                filtered_docs,
-                table_title="Filtered Contributions"
-            )
+        markdown_table = manager.create_contribution_table(
+            filtered_docs,
+            table_title="Filtered Contributions"
+        )
         
         # Return as plain text
         return Response(markdown_table, mimetype='text/plain')
@@ -209,6 +190,7 @@ if __name__ == '__main__':
     print("  GET  /health              - Health check")
     print("  GET  /meetings            - List available meetings")
     print("  POST /table               - Generate markdown table")
+    print("     example body: { meeting_number: 124, filter: 'source=bsi'}")
     print("  GET  /filter_options      - Get filter options")
     print("\n" + "="*70 + "\n")
     
