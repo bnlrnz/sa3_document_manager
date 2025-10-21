@@ -175,7 +175,7 @@ def call_tool():
                 return jsonify({"content": [{"type": "text", "text": result}]})
             else:
                 error = response.json().get("error", "Unknown error")
-                return jsonify({"content": [{"type": "text", "text": f"Error: {error}"]})
+                return jsonify({"content": [{"type": "text", "text": f"Error: {error}"}]})
         
         elif tool_name == "get_filter_options":
             meeting_number = arguments.get("meeting_number")
@@ -206,7 +206,7 @@ def call_tool():
                 return jsonify({"content": [{"type": "text", "text": result}]})
             else:
                 error = response.json().get("error", "Unknown error")
-                return jsonify({"content": [{"type": "text", "text": f"Error: {error}"]})
+                return jsonify({"content": [{"type": "text", "text": f"Error: {error}"}]})
         
         elif tool_name == "construct_filter_from_natural_language":
             filter_str = construct_filter_from_description(arguments)
@@ -239,7 +239,7 @@ def call_tool():
                     error = error_data.get("error", "Unknown error")
                 except:
                     error = response.text
-                return jsonify({"content": [{"type": "text", "text": f"Error: {error}"]})
+                return jsonify({"content": [{"type": "text", "text": f"Error: {error}"}]})
         
         else:
             return jsonify({"error": f"Unknown tool: {tool_name}"}), 400
