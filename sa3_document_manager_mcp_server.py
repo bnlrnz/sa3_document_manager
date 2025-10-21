@@ -1,76 +1,40 @@
 #!/usr/bin/env python3
 """
-3GPP SA3 Document Manager - MCP Server
+3GPP SA3 Document Manager - MCP Server (SSE Transport)
 
-Model Context Protocol server that allows AI agents to interact with the SA3 Document Manager API.
-Converts natural language queries into structured filter syntax.
+MCP server using Server-Sent Events (SSE) for ChatGPT Desktop integration.
+Can be exposed over HTTPS via reverse proxy.
 
 Author: SA3 Delegate Helper
-Version: 1.0 - MCP Integration
-
-Add the MCP configuration to your Claude Desktop config file:
-    macOS: ~/Library/Application Support/Claude/claude_desktop_config.json
-    Windows: %APPDATA%\Claude\claude_desktop_config.json
-{
-  "mcpServers": {
-    "sa3-documents": {
-      "command": "python",
-      "args": ["/full/path/to/sa3_document_manager_mcp_server.py"],
-      "env": {}
-    }
-  }
-}
+Version: 2.0 - SSE Transport for ChatGPT Desktop
 """
 
+from flask import Flask, request, jsonify, Response
+from flask_cors import CORS
 import json
-import asyncio
 import requests
-from typing import Any, Sequence
-from mcp.server import Server
-from mcp.types import (
-    Resource,
-    Tool,
-    TextContent,
-    ImageContent,
-    EmbeddedResource,
-    LoggingLevel
-)
-import mcp.server.stdio
+import logging
+from typing import Any, Dict, List
+import os
 
 # Configuration
-API_BASE_URL = "http://127.0.0.1:5000"
+API_BASE_URL = os.getenv("API_BASE_URL", "http://sa3.b3lo.de")
 
-# Initialize MCP server
-app = Server("sa3-document-manager")
+# Initialize Flask app
+app = Flask(__name__)
+CORS(app)  # Enable CORS for ChatGPT Desktop
+
+# Configure logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 
 def construct_filter_from_description(description: dict) -> str:
-    """
-    Construct filter string from structured description
-    
-    Args:
-        description: Dict with filter criteria like:
-            {
-                "title": ["SCAS", "Security Assurance"],
-                "source": ["Nokia", "Huawei"],
-                "agenda": ["6.1", "6.2"],
-                "agenda_desc": ["Network Slicing"],
-                "spec": ["33.501"],
-                "type": ["CR", "discussion"],
-                "release": ["Rel-18"],
-                "wi": ["PQC_5G"],
-                "logic": "AND"  # or "OR", default AND
-            }
-    
-    Returns:
-        Filter string like: "title=SCAS,\"Security Assurance\" & source=Nokia,Huawei"
-    """
+    """Construct filter string from structured description"""
     filter_parts = []
     
-    # Process each filter criterion
     if description.get("title"):
         values = description["title"]
-        # Quote multi-word values
         quoted_values = [f'"{v}"' if ' ' in v else v for v in values]
         filter_parts.append(f"title={','.join(quoted_values)}")
     
@@ -97,7 +61,6 @@ def construct_filter_from_description(description: dict) -> str:
     if description.get("wi"):
         filter_parts.append(f"wi={','.join(description['wi'])}")
     
-    # Join with appropriate logic operator
     logic = description.get("logic", "AND").upper()
     if logic == "AND":
         return " & ".join(filter_parts)
@@ -107,14 +70,24 @@ def construct_filter_from_description(description: dict) -> str:
         return " & ".join(filter_parts)
 
 
-@app.list_tools()
-async def list_tools() -> list[Tool]:
-    """List available tools for the MCP client"""
-    return [
-        Tool(
-            name="list_meetings",
-            description="Get a list of available 3GPP SA3 meetings from the FTP server",
-            inputSchema={
+@app.route('/sse', methods=['GET'])
+def sse_endpoint():
+    """SSE endpoint for MCP connection"""
+    def generate():
+        # Send initial connection message
+        yield f"data: {json.dumps({'type': 'connection', 'status': 'connected'})}\n\n"
+    
+    return Response(generate(), mimetype='text/event-stream')
+
+
+@app.route('/mcp/tools', methods=['GET'])
+def list_tools():
+    """List available MCP tools"""
+    tools = [
+        {
+            "name": "list_meetings",
+            "description": "Get a list of available 3GPP SA3 meetings from the FTP server",
+            "inputSchema": {
                 "type": "object",
                 "properties": {
                     "limit": {
@@ -124,11 +97,11 @@ async def list_tools() -> list[Tool]:
                     }
                 }
             }
-        ),
-        Tool(
-            name="get_filter_options",
-            description="Get available filter options for a specific meeting, including agenda items, sources, types, etc.",
-            inputSchema={
+        },
+        {
+            "name": "get_filter_options",
+            "description": "Get available filter options for a specific meeting",
+            "inputSchema": {
                 "type": "object",
                 "properties": {
                     "meeting_number": {
@@ -138,144 +111,78 @@ async def list_tools() -> list[Tool]:
                 },
                 "required": ["meeting_number"]
             }
-        ),
-        Tool(
-            name="generate_table",
-            description="""Generate a markdown table of filtered 3GPP SA3 documents. 
-            
-            Filter syntax supports:
-            - Boolean operators: & (AND), | (OR), ~ (NOT)
-            - Multiple values per field (comma-separated, acts as OR)
-            - Quoted strings for multi-word terms
-            
-            Available filter fields:
-            - title: Keywords in document title
-            - agenda: Agenda item numbers (e.g., "6.1", "6.2")
-            - agenda_desc: Keywords in agenda item description
-            - source: Company sources (e.g., "Nokia", "Huawei", "BSI")
-            - spec: Specification numbers (e.g., "33.501", "24.501")
-            - type: Document type (e.g., "CR", "discussion", "LS")
-            - release: 3GPP release (e.g., "Rel-18", "Rel-19")
-            - wi: Work items (e.g., "PQC_5G")
-            
-            Examples:
-            - Simple: title=SCAS source=Nokia
-            - Boolean AND: title=security & source=Nokia
-            - Boolean OR: title=SCAS | agenda_desc="Security Assurance"
-            - Negation: source=~Femto
-            - Complex: title="Machine Learning" | agenda_desc="Network Slicing" & source=Nokia,Huawei
-            - Multi-word: title="post quantum cryptography",security
-            """,
-            inputSchema={
+        },
+        {
+            "name": "generate_table",
+            "description": "Generate a markdown table of filtered 3GPP SA3 documents",
+            "inputSchema": {
                 "type": "object",
                 "properties": {
                     "meeting_number": {
                         "type": "number",
-                        "description": "Meeting number (e.g., 124 for TSGS3_124)"
+                        "description": "Meeting number (e.g., 124)"
                     },
                     "filter": {
                         "type": "string",
-                        "description": "Filter expression using the syntax described above. Leave empty for all documents."
+                        "description": "Filter expression (e.g., 'title=SCAS & source=Nokia')"
                     }
                 },
                 "required": ["meeting_number"]
             }
-        ),
-        Tool(
-            name="construct_filter_from_natural_language",
-            description="""Helper tool to construct a filter string from natural language description.
-            
-            This tool helps convert user intent into proper filter syntax. Use this when the user
-            describes what they want in natural language rather than providing a structured filter.
-            
-            The tool takes structured criteria and generates the proper filter syntax with:
-            - Proper quoting for multi-word terms
-            - Boolean operators (AND/OR)
-            - Comma-separated values for OR within same field
-            
-            After getting the filter string from this tool, use it with generate_table.
-            """,
-            inputSchema={
+        },
+        {
+            "name": "construct_filter_from_natural_language",
+            "description": "Helper to construct filter string from natural language",
+            "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "title": {
-                        "type": "array",
-                        "items": {"type": "string"},
-                        "description": "Keywords to search in document title"
-                    },
-                    "source": {
-                        "type": "array",
-                        "items": {"type": "string"},
-                        "description": "Company sources (e.g., Nokia, Huawei, BSI)"
-                    },
-                    "agenda": {
-                        "type": "array",
-                        "items": {"type": "string"},
-                        "description": "Agenda item numbers (e.g., 6.1, 6.2)"
-                    },
-                    "agenda_desc": {
-                        "type": "array",
-                        "items": {"type": "string"},
-                        "description": "Keywords in agenda item description"
-                    },
-                    "spec": {
-                        "type": "array",
-                        "items": {"type": "string"},
-                        "description": "Specification numbers"
-                    },
-                    "type": {
-                        "type": "array",
-                        "items": {"type": "string"},
-                        "description": "Document types (CR, discussion, LS, etc.)"
-                    },
-                    "release": {
-                        "type": "array",
-                        "items": {"type": "string"},
-                        "description": "3GPP releases (Rel-18, Rel-19, etc.)"
-                    },
-                    "wi": {
-                        "type": "array",
-                        "items": {"type": "string"},
-                        "description": "Work items"
-                    },
-                    "logic": {
-                        "type": "string",
-                        "enum": ["AND", "OR"],
-                        "description": "Logic to combine different filter criteria (default: AND)",
-                        "default": "AND"
-                    }
+                    "title": {"type": "array", "items": {"type": "string"}},
+                    "source": {"type": "array", "items": {"type": "string"}},
+                    "agenda": {"type": "array", "items": {"type": "string"}},
+                    "agenda_desc": {"type": "array", "items": {"type": "string"}},
+                    "spec": {"type": "array", "items": {"type": "string"}},
+                    "type": {"type": "array", "items": {"type": "string"}},
+                    "release": {"type": "array", "items": {"type": "string"}},
+                    "wi": {"type": "array", "items": {"type": "string"}},
+                    "logic": {"type": "string", "enum": ["AND", "OR"], "default": "AND"}
                 }
             }
-        )
+        }
     ]
+    
+    return jsonify({"tools": tools})
 
 
-@app.call_tool()
-async def call_tool(name: str, arguments: Any) -> Sequence[TextContent]:
-    """Handle tool calls from the MCP client"""
+@app.route('/mcp/call', methods=['POST'])
+def call_tool():
+    """Execute MCP tool call"""
+    data = request.json
+    tool_name = data.get("name")
+    arguments = data.get("arguments", {})
     
     try:
-        if name == "list_meetings":
+        if tool_name == "list_meetings":
             limit = arguments.get("limit", 20)
-            response = requests.get(f"{API_BASE_URL}/meetings", params={"limit": limit})
+            response = requests.get(f"{API_BASE_URL}/meetings", params={"limit": limit}, timeout=30)
             
             if response.ok:
-                data = response.json()
-                meetings = data.get("meetings", [])
+                meetings_data = response.json()
+                meetings = meetings_data.get("meetings", [])
                 result = f"Found {len(meetings)} meetings:\n\n"
                 for i, meeting in enumerate(meetings, 1):
                     result += f"{i}. {meeting}\n"
                 
-                return [TextContent(type="text", text=result)]
+                return jsonify({"content": [{"type": "text", "text": result}]})
             else:
                 error = response.json().get("error", "Unknown error")
-                return [TextContent(type="text", text=f"Error: {error}")]
+                return jsonify({"content": [{"type": "text", "text": f"Error: {error}"]})
         
-        elif name == "get_filter_options":
+        elif tool_name == "get_filter_options":
             meeting_number = arguments.get("meeting_number")
             response = requests.get(
                 f"{API_BASE_URL}/filter_options",
-                params={"meeting_number": meeting_number}
+                params={"meeting_number": meeting_number},
+                timeout=30
             )
             
             if response.ok:
@@ -283,12 +190,11 @@ async def call_tool(name: str, arguments: Any) -> Sequence[TextContent]:
                 options = data.get("filter_options", {})
                 
                 result = f"Filter options for meeting {data.get('meeting')}:\n\n"
-                
                 for key, values in options.items():
                     result += f"**{key.replace('_', ' ').title()}**:\n"
                     if isinstance(values, list) and values:
                         if key in ['title', 'agenda_desc']:
-                            result += f"  Use: {key}=keyword1,keyword2 or {key}=\"multi word\"\n"
+                            result += f"  Use: {key}=keyword1,keyword2\n"
                         else:
                             sample = values[:10]
                             result += f"  {', '.join(str(v) for v in sample)}"
@@ -297,18 +203,18 @@ async def call_tool(name: str, arguments: Any) -> Sequence[TextContent]:
                             result += "\n"
                     result += "\n"
                 
-                return [TextContent(type="text", text=result)]
+                return jsonify({"content": [{"type": "text", "text": result}]})
             else:
                 error = response.json().get("error", "Unknown error")
-                return [TextContent(type="text", text=f"Error: {error}")]
+                return jsonify({"content": [{"type": "text", "text": f"Error: {error}"]})
         
-        elif name == "construct_filter_from_natural_language":
+        elif tool_name == "construct_filter_from_natural_language":
             filter_str = construct_filter_from_description(arguments)
             result = f"Constructed filter:\n\n``````\n\n"
-            result += "You can now use this filter with the generate_table tool."
-            return [TextContent(type="text", text=result)]
+            result += "Use this filter with the generate_table tool."
+            return jsonify({"content": [{"type": "text", "text": result}]})
         
-        elif name == "generate_table":
+        elif tool_name == "generate_table":
             meeting_number = arguments.get("meeting_number")
             filter_str = arguments.get("filter", "")
             
@@ -320,37 +226,47 @@ async def call_tool(name: str, arguments: Any) -> Sequence[TextContent]:
             response = requests.post(
                 f"{API_BASE_URL}/table",
                 json=payload,
-                headers={"Content-Type": "application/json"}
+                headers={"Content-Type": "application/json"},
+                timeout=120
             )
             
             if response.ok:
                 markdown_table = response.text
-                return [TextContent(type="text", text=markdown_table)]
+                return jsonify({"content": [{"type": "text", "text": markdown_table}]})
             else:
                 try:
                     error_data = response.json()
                     error = error_data.get("error", "Unknown error")
                 except:
                     error = response.text
-                return [TextContent(type="text", text=f"Error generating table: {error}")]
+                return jsonify({"content": [{"type": "text", "text": f"Error: {error}"]})
         
         else:
-            return [TextContent(type="text", text=f"Unknown tool: {name}")]
+            return jsonify({"error": f"Unknown tool: {tool_name}"}), 400
     
     except Exception as e:
-        return [TextContent(type="text", text=f"Error: {str(e)}")]
+        logger.error(f"Error in tool call: {str(e)}")
+        return jsonify({"error": str(e)}), 500
 
 
-async def main():
-    """Main entry point for the MCP server"""
-    async with mcp.server.stdio.stdio_server() as (read_stream, write_stream):
-        await app.run(
-            read_stream,
-            write_stream,
-            app.create_initialization_options()
-        )
+@app.route('/health', methods=['GET'])
+def health():
+    """Health check endpoint"""
+    return jsonify({
+        "status": "healthy",
+        "service": "SA3 MCP Server (SSE)",
+        "api_url": API_BASE_URL
+    })
 
 
-if __name__ == "__main__":
-    print("Starting SA3 Document Manager MCP Server...")
-    asyncio.run(main())
+if __name__ == '__main__':
+    print("\n" + "="*70)
+    print("   3GPP SA3 Document Manager - MCP Server (SSE)")
+    print("   Version 2.0")
+    print("="*70)
+    print(f"\nAPI Backend: {API_BASE_URL}")
+    print("Starting SSE server on http://127.0.0.1:5555")
+    print("\nMCP Endpoint: http://localhost:5555/sse")
+    print("\n" + "="*70 + "\n")
+    
+    app.run(host='127.0.0.1', port=5555, debug=False)
