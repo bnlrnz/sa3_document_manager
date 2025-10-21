@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """
-3GPP SA3 Document Manager - MCP Server (SSE Transport)
+3GPP SA3 Document Manager - ChatGPT-Compatible MCP Server
 
-MCP server using Server-Sent Events (SSE) for ChatGPT Desktop integration.
-Can be exposed over HTTPS via reverse proxy.
+MCP server implementing required 'search' and 'fetch' tools for ChatGPT integration.
+Compliant with OpenAI MCP specification.
 
 Author: SA3 Delegate Helper
-Version: 2.0 - SSE Transport for ChatGPT Desktop
+Version: 3.0 - ChatGPT-Compatible with search/fetch tools
 """
 
 from flask import Flask, request, jsonify, Response
@@ -22,52 +22,11 @@ API_BASE_URL = os.getenv("API_BASE_URL", "http://sa3.b3lo.de")
 
 # Initialize Flask app
 app = Flask(__name__)
-CORS(app)  # Enable CORS for ChatGPT Desktop
+CORS(app)
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
-
-
-def construct_filter_from_description(description: dict) -> str:
-    """Construct filter string from structured description"""
-    filter_parts = []
-    
-    if description.get("title"):
-        values = description["title"]
-        quoted_values = [f'"{v}"' if ' ' in v else v for v in values]
-        filter_parts.append(f"title={','.join(quoted_values)}")
-    
-    if description.get("source"):
-        filter_parts.append(f"source={','.join(description['source'])}")
-    
-    if description.get("agenda"):
-        filter_parts.append(f"agenda={','.join(description['agenda'])}")
-    
-    if description.get("agenda_desc"):
-        values = description["agenda_desc"]
-        quoted_values = [f'"{v}"' if ' ' in v else v for v in values]
-        filter_parts.append(f"agenda_desc={','.join(quoted_values)}")
-    
-    if description.get("spec"):
-        filter_parts.append(f"spec={','.join(description['spec'])}")
-    
-    if description.get("type"):
-        filter_parts.append(f"type={','.join(description['type'])}")
-    
-    if description.get("release"):
-        filter_parts.append(f"release={','.join(description['release'])}")
-    
-    if description.get("wi"):
-        filter_parts.append(f"wi={','.join(description['wi'])}")
-    
-    logic = description.get("logic", "AND").upper()
-    if logic == "AND":
-        return " & ".join(filter_parts)
-    elif logic == "OR":
-        return " | ".join(filter_parts)
-    else:
-        return " & ".join(filter_parts)
 
 
 @app.route('/sse', methods=['GET'])
@@ -82,70 +41,52 @@ def sse_endpoint():
 
 @app.route('/mcp/tools', methods=['GET'])
 def list_tools():
-    """List available MCP tools"""
+    """
+    List available MCP tools.
+    ChatGPT requires exactly 'search' and 'fetch' tools.
+    """
     tools = [
         {
-            "name": "list_meetings",
-            "description": "Get a list of available 3GPP SA3 meetings from the FTP server",
+            "name": "search",
+            "description": """Search for 3GPP SA3 documents by query. Returns a list of relevant documents 
+            with their IDs, titles, and URLs. Use this to find documents matching specific criteria like 
+            keywords, companies, agenda items, or specifications.""",
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "limit": {
-                        "type": "number",
-                        "description": "Maximum number of meetings to return (default: 20)",
-                        "default": 20
-                    }
-                }
-            }
-        },
-        {
-            "name": "get_filter_options",
-            "description": "Get available filter options for a specific meeting",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "meeting_number": {
-                        "type": "number",
-                        "description": "Meeting number (e.g., 124 for TSGS3_124)"
-                    }
-                },
-                "required": ["meeting_number"]
-            }
-        },
-        {
-            "name": "generate_table",
-            "description": "Generate a markdown table of filtered 3GPP SA3 documents",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "meeting_number": {
-                        "type": "number",
-                        "description": "Meeting number (e.g., 124)"
-                    },
-                    "filter": {
+                    "query": {
                         "type": "string",
-                        "description": "Filter expression (e.g., 'title=SCAS & source=Nokia')"
+                        "description": """Search query for 3GPP documents. Can include:
+                        - Keywords (e.g., "SCAS", "security", "authentication")
+                        - Company names (e.g., "Nokia", "Huawei", "BSI")
+                        - Agenda items (e.g., "6.1", "6.2")
+                        - Specifications (e.g., "33.501")
+                        - Meeting number (e.g., "meeting:124")
+                        
+                        Examples:
+                        - "SCAS documents from Nokia"
+                        - "security authentication from meeting 124"
+                        - "agenda 6.1 specifications"
+                        """
                     }
                 },
-                "required": ["meeting_number"]
+                "required": ["query"]
             }
         },
         {
-            "name": "construct_filter_from_natural_language",
-            "description": "Helper to construct filter string from natural language",
+            "name": "fetch",
+            "description": """Retrieve the full content of a specific 3GPP document by its ID. 
+            Use this after finding documents with the search tool to get complete document details, 
+            full text content, and proper citations.""",
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "title": {"type": "array", "items": {"type": "string"}},
-                    "source": {"type": "array", "items": {"type": "string"}},
-                    "agenda": {"type": "array", "items": {"type": "string"}},
-                    "agenda_desc": {"type": "array", "items": {"type": "string"}},
-                    "spec": {"type": "array", "items": {"type": "string"}},
-                    "type": {"type": "array", "items": {"type": "string"}},
-                    "release": {"type": "array", "items": {"type": "string"}},
-                    "wi": {"type": "array", "items": {"type": "string"}},
-                    "logic": {"type": "string", "enum": ["AND", "OR"], "default": "AND"}
-                }
+                    "id": {
+                        "type": "string",
+                        "description": "Document ID (TDoc number) returned from search results, e.g., 'S3-253111'"
+                    }
+                },
+                "required": ["id"]
             }
         }
     ]
@@ -153,93 +94,216 @@ def list_tools():
     return jsonify({"tools": tools})
 
 
+def parse_search_query(query: str) -> dict:
+    """
+    Parse natural language search query into filter parameters.
+    
+    Extracts:
+    - Meeting number (meeting:124)
+    - Keywords for title search
+    - Company names
+    - Agenda items
+    """
+    filters = {
+        "meeting": None,
+        "keywords": [],
+        "companies": [],
+        "agenda": []
+    }
+    
+    # Extract meeting number
+    import re
+    meeting_match = re.search(r'meeting:?\s*(\d+)', query, re.IGNORECASE)
+    if meeting_match:
+        filters["meeting"] = int(meeting_match.group(1))
+        query = re.sub(r'meeting:?\s*\d+', '', query, flags=re.IGNORECASE)
+    
+    # Known companies
+    companies = ['Nokia', 'Huawei', 'Ericsson', 'BSI', 'Qualcomm', 'Samsung', 'Apple', 'ZTE', 'Intel']
+    for company in companies:
+        if company.lower() in query.lower():
+            filters["companies"].append(company)
+            query = query.replace(company, '').replace(company.lower(), '')
+    
+    # Extract agenda items (format: X.Y or just X)
+    agenda_matches = re.findall(r'\b\d+\.\d+\b|\bagenda\s+(\d+)\b', query, re.IGNORECASE)
+    filters["agenda"] = [match if match else match for match in agenda_matches if match]
+    
+    # Remaining words as keywords
+    keywords = [word.strip() for word in query.split() if len(word.strip()) > 2]
+    filters["keywords"] = [kw for kw in keywords if kw.lower() not in ['from', 'the', 'and', 'for', 'with']]
+    
+    return filters
+
+
 @app.route('/mcp/call', methods=['POST'])
 def call_tool():
-    """Execute MCP tool call"""
+    """
+    Execute MCP tool call.
+    Must return response in exact format required by ChatGPT.
+    """
     data = request.json
     tool_name = data.get("name")
     arguments = data.get("arguments", {})
     
     try:
-        if tool_name == "list_meetings":
-            limit = arguments.get("limit", 20)
-            response = requests.get(f"{API_BASE_URL}/meetings", params={"limit": limit}, timeout=30)
+        if tool_name == "search":
+            query = arguments.get("query", "")
             
-            if response.ok:
-                meetings_data = response.json()
-                meetings = meetings_data.get("meetings", [])
-                result = f"Found {len(meetings)} meetings:\n\n"
-                for i, meeting in enumerate(meetings, 1):
-                    result += f"{i}. {meeting}\n"
-                
-                return jsonify({"content": [{"type": "text", "text": result}]})
-            else:
-                error = response.json().get("error", "Unknown error")
-                return jsonify({"content": [{"type": "text", "text": f"Error: {error}"}]})
-        
-        elif tool_name == "get_filter_options":
-            meeting_number = arguments.get("meeting_number")
-            response = requests.get(
-                f"{API_BASE_URL}/filter_options",
-                params={"meeting_number": meeting_number},
-                timeout=30
-            )
+            if not query:
+                return jsonify({
+                    "content": [{
+                        "type": "text",
+                        "text": json.dumps({"results": []})
+                    }]
+                })
             
-            if response.ok:
-                data = response.json()
-                options = data.get("filter_options", {})
-                
-                result = f"Filter options for meeting {data.get('meeting')}:\n\n"
-                for key, values in options.items():
-                    result += f"**{key.replace('_', ' ').title()}**:\n"
-                    if isinstance(values, list) and values:
-                        if key in ['title', 'agenda_desc']:
-                            result += f"  Use: {key}=keyword1,keyword2\n"
-                        else:
-                            sample = values[:10]
-                            result += f"  {', '.join(str(v) for v in sample)}"
-                            if len(values) > 10:
-                                result += f" ... ({len(values)} total)"
-                            result += "\n"
-                    result += "\n"
-                
-                return jsonify({"content": [{"type": "text", "text": result}]})
-            else:
-                error = response.json().get("error", "Unknown error")
-                return jsonify({"content": [{"type": "text", "text": f"Error: {error}"}]})
-        
-        elif tool_name == "construct_filter_from_natural_language":
-            filter_str = construct_filter_from_description(arguments)
-            result = f"Constructed filter:\n\n``````\n\n"
-            result += "Use this filter with the generate_table tool."
-            return jsonify({"content": [{"type": "text", "text": result}]})
-        
-        elif tool_name == "generate_table":
-            meeting_number = arguments.get("meeting_number")
-            filter_str = arguments.get("filter", "")
+            logger.info(f"Search query: {query}")
             
-            payload = {
-                "meeting_number": meeting_number,
-                "filter": filter_str
-            }
+            # Parse the query
+            parsed = parse_search_query(query)
+            logger.info(f"Parsed query: {parsed}")
             
-            response = requests.post(
-                f"{API_BASE_URL}/table",
-                json=payload,
-                headers={"Content-Type": "application/json"},
-                timeout=120
-            )
-            
-            if response.ok:
-                markdown_table = response.text
-                return jsonify({"content": [{"type": "text", "text": markdown_table}]})
-            else:
+            # Get meeting number (default to latest if not specified)
+            meeting_number = parsed["meeting"]
+            if not meeting_number:
+                # Get latest meeting
                 try:
-                    error_data = response.json()
-                    error = error_data.get("error", "Unknown error")
-                except:
-                    error = response.text
-                return jsonify({"content": [{"type": "text", "text": f"Error: {error}"}]})
+                    meetings_resp = requests.get(f"{API_BASE_URL}/meetings", params={"limit": 1}, timeout=10)
+                    if meetings_resp.ok:
+                        meetings = meetings_resp.json().get("meetings", [])
+                        if meetings:
+                            # Extract number from meeting name (e.g., TSGS3_124_Wuhan -> 124)
+                            import re
+                            match = re.search(r'TSGS3_(\d+)', meetings[0])
+                            if match:
+                                meeting_number = int(match.group(1))
+                except Exception as e:
+                    logger.error(f"Error getting latest meeting: {e}")
+                    meeting_number = 124  # Fallback
+            
+            # Build filter expression
+            filter_parts = []
+            
+            if parsed["keywords"]:
+                keywords_str = ",".join(f'"{kw}"' if ' ' in kw else kw for kw in parsed["keywords"])
+                filter_parts.append(f"title={keywords_str}")
+            
+            if parsed["companies"]:
+                filter_parts.append(f"source={','.join(parsed['companies'])}")
+            
+            if parsed["agenda"]:
+                filter_parts.append(f"agenda={','.join(parsed['agenda'])}")
+            
+            filter_expr = " & ".join(filter_parts) if filter_parts else ""
+            
+            logger.info(f"Filter expression: {filter_expr}")
+            logger.info(f"Meeting: {meeting_number}")
+            
+            # Call backend API to get filtered documents
+            try:
+                api_response = requests.post(
+                    f"{API_BASE_URL}/filter_preview",
+                    json={"meeting_number": meeting_number, "filter": filter_expr},
+                    timeout=30
+                )
+                
+                if api_response.ok:
+                    docs = api_response.json().get("documents", [])
+                    
+                    # Format results according to ChatGPT requirements
+                    results = []
+                    for doc in docs[:20]:  # Limit to 20 results
+                        tdoc = doc.get("TDoc", "")
+                        results.append({
+                            "id": tdoc,
+                            "title": f"{tdoc}: {doc.get('Title', 'Untitled')}",
+                            "url": f"https://sa3.b3lo.de/document/{tdoc}"
+                        })
+                    
+                    # Return in required format
+                    response_text = json.dumps({"results": results})
+                    return jsonify({
+                        "content": [{
+                            "type": "text",
+                            "text": response_text
+                        }]
+                    })
+                else:
+                    logger.error(f"API error: {api_response.status_code}")
+                    return jsonify({
+                        "content": [{
+                            "type": "text",
+                            "text": json.dumps({"results": []})
+                        }]
+                    })
+            
+            except Exception as e:
+                logger.error(f"Error calling API: {e}")
+                return jsonify({
+                    "content": [{
+                        "type": "text",
+                        "text": json.dumps({"results": []})
+                    }]
+                })
+        
+        elif tool_name == "fetch":
+            doc_id = arguments.get("id", "")
+            
+            if not doc_id:
+                return jsonify({"error": "Document ID is required"}), 400
+            
+            logger.info(f"Fetching document: {doc_id}")
+            
+            # Call backend API to get full document details
+            try:
+                api_response = requests.get(
+                    f"{API_BASE_URL}/document/{doc_id}",
+                    timeout=30
+                )
+                
+                if api_response.ok:
+                    doc = api_response.json()
+                    
+                    # Format according to ChatGPT requirements
+                    result = {
+                        "id": doc_id,
+                        "title": f"{doc_id}: {doc.get('Title', 'Untitled')}",
+                        "text": f"""TDoc: {doc_id}
+Title: {doc.get('Title', 'N/A')}
+Source: {doc.get('Source', 'N/A')}
+Agenda Item: {doc.get('Agenda item', 'N/A')}
+Type: {doc.get('Type', 'N/A')}
+Specification: {doc.get('Spec', 'N/A')}
+Release: {doc.get('Release', 'N/A')}
+
+Full document details available at: https://sa3.b3lo.de/document/{doc_id}
+""",
+                        "url": f"https://sa3.b3lo.de/document/{doc_id}",
+                        "metadata": {
+                            "source": doc.get("Source"),
+                            "type": doc.get("Type"),
+                            "agenda": doc.get("Agenda item"),
+                            "spec": doc.get("Spec")
+                        }
+                    }
+                    
+                    # Return in required format
+                    response_text = json.dumps(result)
+                    return jsonify({
+                        "content": [{
+                            "type": "text",
+                            "text": response_text
+                        }]
+                    })
+                else:
+                    return jsonify({
+                        "error": f"Document {doc_id} not found"
+                    }), 404
+            
+            except Exception as e:
+                logger.error(f"Error fetching document: {e}")
+                return jsonify({"error": str(e)}), 500
         
         else:
             return jsonify({"error": f"Unknown tool: {tool_name}"}), 400
@@ -254,19 +318,21 @@ def health():
     """Health check endpoint"""
     return jsonify({
         "status": "healthy",
-        "service": "SA3 MCP Server (SSE)",
-        "api_url": API_BASE_URL
+        "service": "SA3 MCP Server (ChatGPT-Compatible)",
+        "api_url": API_BASE_URL,
+        "tools": ["search", "fetch"]
     })
 
 
 if __name__ == '__main__':
     print("\n" + "="*70)
-    print("   3GPP SA3 Document Manager - MCP Server (SSE)")
-    print("   Version 2.0")
+    print("   3GPP SA3 Document Manager - ChatGPT-Compatible MCP Server")
+    print("   Version 3.0")
     print("="*70)
     print(f"\nAPI Backend: {API_BASE_URL}")
     print("Starting SSE server on http://127.0.0.1:5555")
-    print("\nMCP Endpoint: http://localhost:5555/sse")
+    print("\nMCP Endpoint: https://sa3mcp.b3lo.de/sse")
+    print("Required tools: search, fetch")
     print("\n" + "="*70 + "\n")
     
     app.run(host='127.0.0.1', port=5555, debug=False)
