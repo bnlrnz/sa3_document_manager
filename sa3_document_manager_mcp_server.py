@@ -33,8 +33,8 @@ def extract_meeting_number_from_name(meeting_name: str) -> Any:
     return int(match.group(1)) if match else None
 
 def parse_query_for_meetings(query: str) -> bool:
-    patterns = ["list meetings", "show meetings", "all meetings", "meeting list", "list all sa3 meetings"]
-    return any(pattern in query.lower() for pattern in patterns)
+    q = query.lower()
+    return bool(re.search(r"\b(sa3 )?(meetings?|meeting)[^\w]*(list|all|show)?\b", q))
 
 def parse_query_for_table(query: str) -> Dict[str, Any]:
     """
