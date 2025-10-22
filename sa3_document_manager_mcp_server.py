@@ -1,158 +1,116 @@
-#!/usr/bin/env python3
-"""
-SA3 3GPP Document Manager MCP Server
-Compatible with ChatGPT MCP: implements required search/fetch,
-maps to /meetings and /table, and supports enhanced boolean filtering.
-
-API endpoints used:
-- GET /meetings       (lists all meetings)
-- POST /table         (returns markdown table; needs meeting_number & filter)
-"""
-
 import logging
 import os
-import re
-from typing import Dict, List, Any
 import requests
 from fastmcp import FastMCP
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-API_BASE_URL = os.environ.get("API_BASE_URL", "https://sa3.b3lo.de")
+API_BASE_URL = os.environ.get("API_BASE_URL", "http://sa3.b3lo.de")
 
 INSTRUCTIONS = """
-This MCP server lets you search for SA3 meetings and generate contributions tables.
-- Use the search tool to list meetings (ask for "meetings" or "list meetings") or return contributions for a meeting by filter (e.g. meeting number + filter).
-- Use the fetch tool to get a table's markdown from the results of a search.
-- Boolean filtering is supported on the table endpoint.
+This MCP server exposes document, meeting, and table tools.
+Use 'meetings' to get all SA3 meetings, 'table' for table generation, and 'search'/'fetch' as required by standards.
 """
 
-def extract_meeting_number_from_name(meeting_name: str) -> Any:
-    match = re.search(r"(\d+)", meeting_name)
-    return int(match.group(1)) if match else None
-
-def parse_query_for_meetings(query: str) -> bool:
-    q = query.lower()
-    return bool(re.search(r"\b(sa3 )?(meetings?|meeting)[^\w]*(list|all|show)?\b", q))
-
-def parse_query_for_table(query: str) -> Dict[str, Any]:
-    """
-    Extract meeting number and filter term from phrases
-    e.g. "meeting 124 source=BSI" -> meeting_number:124 filter:'source=BSI'
-    """
-    match = re.search(r"(TSGS3_)?(\d+)", query)
-    meeting_number = int(match.group(2)) if match else None
-    filter_part = re.sub(r"(TSGS3_)?(\d+)", "", query, count=1)
-    filter_part = filter_part.replace("meeting", "").strip()
-    return {"meeting_number": meeting_number, "filter": filter_part}
-
 def create_server():
-    mcp = FastMCP(
-        name="SA3 Document MCP",
-        instructions=INSTRUCTIONS
-    )
+    mcp = FastMCP(name="SA3 MCP", instructions=INSTRUCTIONS)
 
-    @mcp.tool()
-    async def search(query: str) -> Dict[str, List[Dict[str, Any]]]:
-        """
-        - If query asks for meeting list, returns virtual results for /meetings.
-        - Else, tries to extract meeting number and filter; posts to /table.
-        Returns virtual "documents" for use in 'fetch'.
-        """
-        logger.info(f"search() received: {query}")
-
-        # MEETINGS LIST (GET /meetings)
-        if parse_query_for_meetings(query):
-            logger.info("Detected meeting listing query.")
-            try:
-                resp = requests.get(f"{API_BASE_URL}/meetings", timeout=15)
-                resp.raise_for_status()
-                meetings = resp.json().get("meetings", [])
-                return {
-                    "results": [
-                        {
-                            "id": f"meeting-{extract_meeting_number_from_name(m)}",
-                            "title": m,
-                            "text": m,
-                            "url": ""
-                        }
-                        for m in meetings
-                    ]
+    @mcp.tool(description="""
+Standard document search tool for ChatGPT compatibility.
+This tool is a placeholder in this implementation and does not query any database.
+Always returns one dummy document.
+""")
+    async def search(query: str):
+        return {
+            "results": [
+                {
+                    "id": "dummy-search-id",
+                    "title": "Dummy Document",
+                    "text": "This is a dummy document result. No search performed.",
+                    "url": "https://example.org/dummy"
                 }
-            except Exception as e:
-                logger.error(f"Failed to get meetings: {e}")
-                return {"results": []}
+            ]
+        }
 
-        # DOCUMENT TABLE (POST /table)
-        args = parse_query_for_table(query)
-        meeting_number = args["meeting_number"]
-        filter_str = args["filter"]
+    @mcp.tool(description="""
+Standard fetch tool for ChatGPT compatibility.
+This tool is a placeholder in this implementation and always returns a dummy document for any id.
+""")
+    async def fetch(id: str):
+        return {
+            "id": id,
+            "title": "Dummy Document (fetch)",
+            "text": f"Full content of dummy document with id {id}. No actual fetch performed.",
+            "url": "https://example.org/dummy"
+        }
 
-        if meeting_number is None or not filter_str:
-            logger.info("No meeting number or filter found in search query.")
-            return {"results": []}
+    @mcp.tool(
+        description="""
+Generate a markdown table of filtered 3GPP SA3 meeting documents.
 
-        logger.info(f"Requesting table for meeting={meeting_number} filter='{filter_str}'")
+**Usage**: Provide a meeting number (e.g., 124) and a filter using the advanced SA3 filter syntax.
+
+**Enhanced Boolean Filtering Examples:**
+• Simple: title=SCAS,Nokia agenda_desc="Security Assurance"
+• Boolean AND: title=SCAS & source=Nokia
+• Complex: title="Machine Learning" | agenda_desc="Network Slicing" & source=Nokia
+• agenda=1,2,3
+• type=CR,LS,discussion
+• release=Rel-18,Rel-19
+
+**Boolean Operators:**
+• & (AND): title=SCAS & source=Nokia
+• | (OR): title=SCAS | agenda_desc="Security Assurance"
+• ~ (NOT): source=~Femto
+
+Sends your filter to the backend and returns a markdown table as plain text.
+""")
+    async def table(meeting_number: int, filter: str):
         try:
+            logger.info(f"POST /table meeting_number={meeting_number}, filter='{filter}'")
             resp = requests.post(
                 f"{API_BASE_URL}/table",
                 json={
                     "meeting_number": meeting_number,
-                    "filter": filter_str,
+                    "filter": filter
                 },
-                timeout=20,
+                timeout=30,
             )
             resp.raise_for_status()
-            markdown_table = resp.text
-            # Virtual result (one result: the table)
-            return {"results": [
-                {
-                    "id": f"meeting-{meeting_number}-table-{hash(filter_str)}",
-                    "title": f"Markdown table for meeting {meeting_number} filter '{filter_str}'",
-                    "text": markdown_table[:500] + ("..." if len(markdown_table) > 500 else ""),
-                    "url": ""
-                }
-            ]}
+            return {"table": resp.text}
         except Exception as e:
-            logger.warning(f"Failed POST /table: {e}")
-            return {"results": []}
+            logger.error(f"Error in table tool: {e}")
+            return {"table": f"Error: {e}"}
 
-    @mcp.tool()
-    async def fetch(id: str) -> Dict[str, Any]:
-        """
-        Given a result id (always corresponds to a table request), reconstruct meeting_number and filter,
-        and POST to /table to return markdown output as content.
-        Handles only ids produced by search (meeting-123-table-<hash> etc.).
-        """
-        logger.info(f"fetch() called: id='{id}'")
-        # Extract meeting number and filter hash (best effort, but only return table if found).
-        match = re.match(r"meeting\-(\d+)\-table\-(\-?\d+)", id)
-        if not match:
-            return {
-                "id": id,
-                "title": "Unknown document or table",
-                "text": f"No detailed result available for id: {id}",
-                "url": ""
-            }
-        meeting_number = int(match.group(1))
-        # The filter string cannot be reconstructed from the hash, so we should encode the filter in the id if you need proper fetch logic.
-        # For now, just say re-run the search for detailed table.
-        return {
-            "id": id,
-            "title": f"Markdown table for meeting {meeting_number} (see filter in search)",
-            "text": f"Use search to regenerate this table for meeting {meeting_number}.",
-            "url": ""
-        }
+    @mcp.tool(
+        description="""
+List all available 3GPP SA3 meetings.
+
+Returns meeting names and numbers from the backend API (GET /meetings).
+Use the returned meeting name/number for subsequent filters and table queries.
+
+Example usage:
+• "Show me all SA3 meetings"
+• "List available meetings"
+""")
+    async def meetings():
+        try:
+            logger.info("GET /meetings")
+            resp = requests.get(f"{API_BASE_URL}/meetings", timeout=10)
+            resp.raise_for_status()
+            meetings = resp.json().get("meetings", [])
+            return {"meetings": meetings}
+        except Exception as e:
+            logger.error(f"Error in meetings tool: {e}")
+            return {"meetings": [], "error": str(e)}
 
     return mcp
 
-
 def main():
-    logger.info(f"API backend: {API_BASE_URL}")
+    logger.info("Starting SA3 MCP")
     server = create_server()
     server.run(transport="sse", host="0.0.0.0", port=5555)
-
 
 if __name__ == "__main__":
     main()
