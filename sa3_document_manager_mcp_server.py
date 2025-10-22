@@ -19,7 +19,7 @@ from fastmcp import FastMCP
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-API_BASE_URL = os.environ.get("API_BASE_URL", "http://localhost:5000")
+API_BASE_URL = os.environ.get("API_BASE_URL", "https://sa3.b3lo.de")
 
 INSTRUCTIONS = """
 This MCP server lets you search for SA3 meetings and generate contributions tables.
