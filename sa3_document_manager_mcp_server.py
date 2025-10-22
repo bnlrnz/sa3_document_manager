@@ -110,7 +110,7 @@ Example usage:
 def main():
     logger.info("Starting SA3 MCP")
     server = create_server()
-    server.run(transport="sse", host="0.0.0.0", port=5555)
+    server.run(transport="HTTP", host="0.0.0.0", port=5555)
 
 if __name__ == "__main__":
     main()
