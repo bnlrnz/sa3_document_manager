@@ -61,6 +61,7 @@ Boolean Operators:
 • | (OR): title=SCAS | agenda_desc="Security Assurance"
 • ~ (NOT): source=~Femto
 Filters cannot use brackets. Be redundant, if necessary and write out all the statements.
+Filter keywords after the = are case insensitive.
 e.g. not possible: (title=SCAS | title=FEMTO) & source=bsi
 should be: title=SCAS & source=bsi | title=FEMTO & source=bsi
 Sends your filter to the backend and returns a markdown table as plain text.
