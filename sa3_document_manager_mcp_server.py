@@ -48,22 +48,19 @@ This tool is a placeholder in this implementation and always returns a dummy doc
     @mcp.tool(
         description="""
 Generate a markdown table of filtered 3GPP SA3 meeting documents.
-
-**Usage**: Provide a meeting number (e.g., 124) and a filter using the advanced SA3 filter syntax.
-
-**Enhanced Boolean Filtering Examples:**
+Usage: Provide a meeting number (e.g., 124) and a filter using the advanced SA3 filter syntax.
+Enhanced Boolean Filtering Examples:
 • Simple: title=SCAS,Nokia agenda_desc="Security Assurance"
 • Boolean AND: title=SCAS & source=Nokia
 • Complex: title="Machine Learning" | agenda_desc="Network Slicing" & source=Nokia
 • agenda=1,2,3
 • type=CR,LS,discussion
 • release=Rel-18,Rel-19
-
-**Boolean Operators:**
+Boolean Operators:
 • & (AND): title=SCAS & source=Nokia
 • | (OR): title=SCAS | agenda_desc="Security Assurance"
 • ~ (NOT): source=~Femto
-
+Filters cannot use brackets. Be redundant and write out all the statements.
 Sends your filter to the backend and returns a markdown table as plain text.
 """)
     async def table(meeting_number: int, filter: str):
