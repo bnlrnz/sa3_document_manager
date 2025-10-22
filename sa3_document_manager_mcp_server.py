@@ -60,7 +60,9 @@ Boolean Operators:
 • & (AND): title=SCAS & source=Nokia
 • | (OR): title=SCAS | agenda_desc="Security Assurance"
 • ~ (NOT): source=~Femto
-Filters cannot use brackets. Be redundant and write out all the statements.
+Filters cannot use brackets. Be redundant, if necessary and write out all the statements.
+e.g. not possible: (title=SCAS | title=FEMTO) & source=bsi
+should be: title=SCAS & source=bsi | title=FEMTO & source=bsi
 Sends your filter to the backend and returns a markdown table as plain text.
 """)
     async def table(meeting_number: int, filter: str):
