@@ -107,6 +107,7 @@ def get_table():
         # Apply filter if provided
         if filter_str:
             logger.info(f"Applying filter: {filter_str}")
+            manager.filter_params = filter_str
             if any(op in filter_str for op in ['&', '|', '~']):
                 filtered_docs = manager.apply_boolean_filters(filter_str)
             else:
