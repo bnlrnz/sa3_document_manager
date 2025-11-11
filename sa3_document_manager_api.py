@@ -5,10 +5,10 @@
 
 A Flask-based REST API that provides batch operations for SA3 document management.
 Wraps the SA3DocumentManager class for remote/programmatic access.
-Includes a minimal web UI for browser-based interaction.
+Includes a minimal web UI for browser-based interaction (CSP-safe, no inline JavaScript).
 
 Author: SA3 Delegate Helper
-Version: 1.1 - REST API with Web UI
+Version: 1.2 - REST API with Web UI (CSP-compliant)
 """
 
 from flask import Flask, request, jsonify, Response, render_template_string
@@ -31,7 +31,7 @@ logger = logging.getLogger(__name__)
 # Global manager instance
 manager = SA3DocumentManager()
 
-# HTML Template for Web UI
+# HTML Template for Web UI (CSP-safe - no inline JavaScript)
 HTML_TEMPLATE = """
 <!DOCTYPE html>
 <html>
@@ -87,9 +87,31 @@ HTML_TEMPLATE = """
             cursor: pointer;
             margin-top: 10px;
             font-size: 14px;
+            margin-right: 5px;
         }
         button:hover {
             background-color: #2980b9;
+        }
+        button:disabled {
+            background-color: #95a5a6;
+            cursor: not-allowed;
+        }
+        .form-row {
+            display: flex;
+            gap: 10px;
+            align-items: flex-end;
+        }
+        .form-row label {
+            flex: 1;
+            margin: 0;
+        }
+        .form-row select {
+            margin: 0;
+            flex: 1;
+        }
+        .form-row button {
+            margin: 0;
+            white-space: nowrap;
         }
         .status {
             background-color: #ecf0f1;
@@ -157,6 +179,14 @@ HTML_TEMPLATE = """
             border-radius: 3px;
             font-family: monospace;
         }
+        .loading {
+            display: none;
+            color: #3498db;
+            font-style: italic;
+        }
+        .loading.show {
+            display: inline;
+        }
     </style>
 </head>
 <body>
@@ -176,17 +206,21 @@ HTML_TEMPLATE = """
 
     <div class="section">
         <h2>1. Select Meeting</h2>
-        <form method="POST" action="/webui">
+        <form method="POST" action="/webui" id="meetingForm">
             <input type="hidden" name="action" value="select_meeting">
-            <label for="meeting">Meeting:</label>
-            <select name="meeting" id="meeting" required onchange="this.form.submit()">
-                <option value="">-- Select a meeting --</option>
-                {% for meeting in meetings %}
-                <option value="{{ meeting }}" {% if selected_meeting == meeting %}selected{% endif %}>
-                    {{ meeting }}
-                </option>
-                {% endfor %}
-            </select>
+            <div class="form-row">
+                <label for="meeting">Meeting:</label>
+                <select name="meeting" id="meeting" required>
+                    <option value="">-- Select a meeting --</option>
+                    {% for meeting in meetings %}
+                    <option value="{{ meeting }}" {% if selected_meeting == meeting %}selected{% endif %}>
+                        {{ meeting }}
+                    </option>
+                    {% endfor %}
+                </select>
+                <button type="submit" id="meetingBtn">Load Meeting</button>
+                <span class="loading" id="meetingLoading">Loading...</span>
+            </div>
         </form>
 
         {% if selected_meeting %}
@@ -216,11 +250,14 @@ HTML_TEMPLATE = """
         </details>
         {% endif %}
 
-        <form method="POST" action="/webui">
+        <form method="POST" action="/webui" id="filterForm">
             <input type="hidden" name="action" value="apply_filter">
             <label for="filter">Filter Expression:</label>
             <textarea name="filter" id="filter" placeholder="e.g., title=SCAS & source=Nokia">{{ current_filter }}</textarea>
-            <button type="submit">Apply Filter</button>
+            <div style="margin-top: 10px;">
+                <button type="submit" id="filterBtn">Apply Filter</button>
+                <span class="loading" id="filterLoading">Applying filter...</span>
+            </div>
         </form>
 
         {% if filtered_count is not none %}
@@ -247,7 +284,7 @@ def health_check():
     return jsonify({
         "status": "healthy",
         "service": "SA3 Document Manager API",
-        "version": "1.1"
+        "version": "1.2"
     })
 
 @app.route('/meetings', methods=['GET'])
@@ -381,7 +418,7 @@ def get_filter_options():
 def webui():
     """
     Minimal web UI that mimics the GUI functionality
-    Uses plain HTML forms without JavaScript
+    Uses plain HTML forms without inline JavaScript (CSP-compliant)
     Displays markdown tables directly on the page
     """
     try:
@@ -410,12 +447,16 @@ def webui():
                 meeting = request.form.get('meeting')
                 if meeting:
                     try:
+                        logger.info(f"User selected meeting: {meeting}")
                         manager.select_meeting(meeting)
                         context['success'] = f'Meeting {meeting} selected and index downloaded'
                         context['selected_meeting'] = manager.current_meeting
                         context['total_docs'] = len(manager.documents_df) if manager.documents_df is not None else 0
                     except Exception as e:
+                        logger.error(f"Error selecting meeting: {str(e)}")
                         context['error'] = f'Failed to select meeting: {str(e)}'
+                else:
+                    context['error'] = 'Please select a meeting'
 
             elif action == 'apply_filter':
                 filter_str = request.form.get('filter', '').strip()
@@ -423,6 +464,7 @@ def webui():
 
                 if filter_str:
                     try:
+                        logger.info(f"Applying filter: {filter_str}")
                         manager.filter_params = filter_str
                         # Apply boolean or simple filter
                         if any(op in filter_str for op in ['&', '|', '~']):
@@ -444,7 +486,10 @@ def webui():
                         else:
                             context['error'] = 'No documents match the filter criteria'
                     except Exception as e:
+                        logger.error(f"Error applying filter: {str(e)}")
                         context['error'] = f'Filter error: {str(e)}'
+                else:
+                    context['error'] = 'Please enter a filter expression'
 
         # Get filter options if meeting is selected
         if manager.current_meeting and manager.documents_df is not None:
@@ -491,6 +536,7 @@ def webui():
 
     except Exception as e:
         logger.error(f"Error in webui: {str(e)}")
+        logger.error(traceback.format_exc())
         return render_template_string(HTML_TEMPLATE, 
             meetings=[], 
             error=f"Application error: {str(e)}",
@@ -507,7 +553,7 @@ def webui():
 if __name__ == '__main__':
     print("\n" + "="*70)
     print("  3GPP SA3 Document Manager - REST API Server with Web UI")
-    print("  Version 1.1")
+    print("  Version 1.2 (CSP-Compliant)")
     print("="*70)
     print("\nStarting server on http://localhost:5000")
     print("\nAvailable endpoints:")
