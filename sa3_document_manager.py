@@ -367,6 +367,7 @@ class SA3DocumentManager:
             'type': sorted(self.documents_df['Type'].dropna().unique().tolist()) if 'Type' in self.documents_df.columns else [],
             'release': sorted([r for r in self.documents_df['Release'].dropna().unique().tolist() if r]) if 'Release' in self.documents_df.columns else [],
             'spec': sorted([s for s in self.documents_df['Spec'].dropna().unique().tolist() if s]) if 'Spec' in self.documents_df.columns else [],
+            'status': sorted([st for st in self.documents_df['TDoc Status'].dropna().unique().tolist() if st]) if 'TDoc Status' in self.documents_df.columns else [],
             'wi': sorted([wi for wi in self.documents_df['Related WIs'].dropna().unique().tolist() if wi]) if 'Related WIs' in self.documents_df.columns else [],
             'title': ['Use: title=keyword1,keyword2 or title="multi word keyword"'],
         }
@@ -486,7 +487,11 @@ class SA3DocumentManager:
         # Apply type filter
         if filters.get('type') and 'Type' in filtered_df.columns:
             filtered_df = filtered_df[filtered_df['Type'].isin(filters['type'])]
-
+        
+        # Apply type filter
+        if filters.get('status') and 'TDoc Status' in filtered_df.columns:
+            filtered_df = filtered_df[filtered_df['TDoc Status'].isin(filters['status'])]
+        
         # Apply release filter
         if filters.get('release') and 'Release' in filtered_df.columns:
             filtered_df = filtered_df[filtered_df['Release'].isin(filters['release'])]
@@ -549,7 +554,7 @@ class SA3DocumentManager:
         markdown += f"Total contributions: {len(filtered_docs)}\n\n"
 
         # Define standard columns and check which are available
-        standard_cols = ['TDoc', 'Agenda item', 'Spec', 'Title', 'Source', 'Type', 'Agenda item description', 'Release', 'Current Version', 'Related WIs']
+        standard_cols = ['TDoc', 'Agenda item', 'Spec', 'Title', 'Source', 'Type', 'Agenda item description', 'Release', 'Current Version', 'Related WIs', 'TDoc Status']
         available_cols = [col for col in standard_cols if col in filtered_docs.columns]
 
         # Create table header
@@ -738,7 +743,8 @@ class SA3DocumentManager:
             'spec': 'Spec',
             'type': 'Type',
             'release': 'Release',
-            'wi': 'Related WIs'
+            'wi': 'Related WIs',
+            'status': 'TDoc Status'
         }
         
         column_name = field_mapping.get(field, field)
@@ -817,6 +823,8 @@ class SA3DocumentManager:
                         filters['source'] = [v.strip() for v in value.split(',')]
                     elif key == 'title':
                         filters['title'] = value
+                    elif key == 'status':
+                        filters['status'] = value
                     elif key == 'wi':
                         filters['wi'] = [v.strip() for v in value.split(',')]
                     elif key == 'spec':
