@@ -42,7 +42,7 @@ class SA3DocumentManager:
     """
 
     def __init__(self):
-        self.ftp_server = "www.3gpp.org"
+        self.ftp_server = "ftp.3gpp.org"
         self.base_ftp_path = "/tsg_sa/WG3_Security"
         self.sync_ftp_path = "/Meetings_3GPP_SYNC/SA3"
         self.my_company = "BSI"  # Default company
