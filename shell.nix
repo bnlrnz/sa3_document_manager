@@ -7,8 +7,9 @@ let
 
   shell = pkgs.mkShell {
     buildInputs = with pkgs; [
-        unstable.python313Packages.fastmcp
+      #unstable.python314Packages.fastmcp
       (python313.withPackages (ps: with ps; [
+        fastmcp
         flask
         flask-cors
         gunicorn

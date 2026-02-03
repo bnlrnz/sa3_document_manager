@@ -413,6 +413,25 @@ def get_filter_options():
             "error": str(e)
         }), 500
 
+
+def select_meeting(request, manager, context):
+    meeting = request.form.get('meeting')
+    if meeting:
+        try:
+            logger.info(f"User selected meeting: {meeting}")
+            manager.select_meeting(meeting)
+            context['success'] = f'Meeting {meeting} selected and index downloaded'
+            context['selected_meeting'] = manager.current_meeting
+            context['total_docs'] = len(manager.documents_df) if manager.documents_df is not None else 0
+        except Exception as e:
+            logger.error(f"Error selecting meeting: {str(e)}")
+            context['error'] = f'Failed to select meeting: {str(e)}'
+    else:
+        if not manager.current_meeting:
+            context['error'] = 'Please select a meeting'
+
+
+
 @app.route('/webui', methods=['GET', 'POST'])
 @app.route('/', methods=['GET', 'POST'])
 def webui():
@@ -444,21 +463,9 @@ def webui():
             action = request.form.get('action')
 
             if action == 'select_meeting':
-                meeting = request.form.get('meeting')
-                if meeting:
-                    try:
-                        logger.info(f"User selected meeting: {meeting}")
-                        manager.select_meeting(meeting)
-                        context['success'] = f'Meeting {meeting} selected and index downloaded'
-                        context['selected_meeting'] = manager.current_meeting
-                        context['total_docs'] = len(manager.documents_df) if manager.documents_df is not None else 0
-                    except Exception as e:
-                        logger.error(f"Error selecting meeting: {str(e)}")
-                        context['error'] = f'Failed to select meeting: {str(e)}'
-                else:
-                    context['error'] = 'Please select a meeting'
-
+                select_meeting(request, manager, context)
             elif action == 'apply_filter':
+                select_meeting(request, manager, context)
                 filter_str = request.form.get('filter', '').strip()
                 context['current_filter'] = filter_str
 
