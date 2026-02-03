@@ -42,7 +42,7 @@ class SA3DocumentManager:
     """
 
     def __init__(self):
-        self.ftp_server = "www.3gpp.org"
+        self.ftp_server = "ftp.3gpp.org"
         self.base_ftp_path = "/tsg_sa/WG3_Security"
         self.sync_ftp_path = "/Meetings_3GPP_SYNC/SA3"
         self.my_company = "BSI"  # Default company
@@ -194,7 +194,7 @@ class SA3DocumentManager:
 
         self.current_meeting = meeting_identifier
         self.meeting_ftp_path = f"{self.base_ftp_path}/{meeting_identifier}/Docs"
-        self.meeting_https_path = f"https://{self.ftp_server}/ftp{self.base_ftp_path}/{meeting_identifier}/Docs"
+        self.meeting_https_path = f"https://{self.ftp_server}{self.base_ftp_path}/{meeting_identifier}/Docs"
 
         print(f"✅ Selected meeting: {self.current_meeting}")
         print(f"   FTP path: {self.ftp_server}{self.meeting_ftp_path}")
