@@ -5,7 +5,7 @@ from threading import Thread
 import webbrowser
 
 # Make sure the SA3DocumentManager class is accessible
-from sa3_document_manager import SA3DocumentManager
+from sa3_document_manager import SA3DocumentManager, get_sorted_df
 
 def open_url(url):
     webbrowser.open(url)
@@ -153,7 +153,7 @@ class SA3GuiApp:
             # Apply filter - using your existing apply filter method
             # This should handle boolean expressions as implemented
             filtered_df = self.manager.apply_boolean_filters(filter_text)
-            filtered_df = self.manager.get_sorted_df(filtered_df)
+            filtered_df = get_sorted_df(filtered_df)
             self.manager.filtered_documents = filtered_df
             self.manager.filter_params = filter_text
             self.docs_overview.delete('1.0', tk.END)

@@ -18,7 +18,7 @@ from typing import Dict, Any
 import traceback
 
 # Import your existing manager
-from sa3_document_manager import SA3DocumentManager
+from sa3_document_manager import SA3DocumentManager, get_sorted_df
 
 # Initialize Flask app
 app = Flask(__name__)
@@ -481,7 +481,7 @@ def webui():
                         else:
                             filtered_docs = manager.apply_filters_simple_fallback(filter_str)
 
-                        manager.filtered_documents = manager.get_sorted_df(filtered_docs)
+                        manager.filtered_documents = get_sorted_df(filtered_docs)
                         context['filtered_count'] = len(filtered_docs)
 
                         if not filtered_docs.empty:

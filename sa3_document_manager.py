@@ -543,6 +543,8 @@ class SA3DocumentManager:
             else:
                 raise Exception("No documents found in current dataset")
 
+        filtered_docs = get_sorted_df(filtered_docs)
+
         # Use custom title if provided
         final_title = table_title if table_title else table_type
 
@@ -880,17 +882,17 @@ class SA3DocumentManager:
         else:
             return self.documents_df
 
-    def get_sorted_df(self, df):
-        """Return df sorted by 'Agenda item', then 'Spec', then 'TDoc'."""
-        sort_cols = []
-        for col in ['Agenda item', 'Spec', 'TDoc']:
-            # Find correct-case column (some Excel sheets use different capitalization)
-            real_col = next((c for c in df.columns if c.lower() == col.lower()), None)
-            if real_col:
-                sort_cols.append(real_col)
-        if sort_cols:
-            return df.sort_values(by=sort_cols, ascending=[True, True, True], na_position='last')
-        return df
+def get_sorted_df(df):
+    """Return df sorted by 'Agenda item', then 'Spec', then 'TDoc'."""
+    sort_cols = []
+    for col in ['Agenda item', 'Spec', 'TDoc']:
+        # Find correct-case column (some Excel sheets use different capitalization)
+        real_col = next((c for c in df.columns if c.lower() == col.lower()), None)
+        if real_col:
+            sort_cols.append(real_col)
+    if sort_cols:
+        return df.sort_values(by=sort_cols, ascending=[True, True, True], na_position='last')
+    return df
 
 def print_banner():
     """Print application banner"""
@@ -1039,7 +1041,7 @@ BSI Integration:
                     
                     if len(manager.filtered_documents) > 0:
                         # sort the filtered docs by agenda item -> spec -> tdoc num
-                        manager.filtered_documents = manager.get_sorted_df(manager.filtered_documents)
+                        manager.filtered_documents = get_sorted_df(manager.filtered_documents)
                     
                         print("\nFirst 5 results:")
                         available_cols = [col for col in ['TDoc', 'Title', 'Source', 'Agenda Item'] 
