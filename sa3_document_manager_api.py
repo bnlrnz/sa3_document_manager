@@ -252,6 +252,8 @@ HTML_TEMPLATE = """
 
         <form method="POST" action="/webui" id="filterForm">
             <input type="hidden" name="action" value="apply_filter">
+            <input type="hidden" name="meeting" value="{{ selected_meeting }}">
+            
             <label for="filter">Filter Expression:</label>
             <textarea name="filter" id="filter" placeholder="e.g., title=SCAS & source=Nokia">{{ current_filter }}</textarea>
             <div style="margin-top: 10px;">
