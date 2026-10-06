@@ -570,7 +570,7 @@ class SA3DocumentManager:
             for idx, col in enumerate(available_cols):
                 value = str(doc[col]) if pd.notna(doc[col]) else ''
                 # Escape pipe characters
-                value = value.replace('|', '\|')
+                value = value.replace('|', r'\|')
                 if idx == 0: # TDoc column
                     value = f"[{value}]({self.meeting_https_path}/{value}.zip)"
                 row_values.append(value)
@@ -1247,7 +1247,8 @@ def main():
     parser.add_argument('--company', help='Company name for table generation (default: BSI)')
     parser.add_argument('--index-file', help='Custom index file name/path')
     parser.add_argument('--filter', help='filter to apply (e.g. --filter source=bsi, --filter="source=bsi&title=cool")')
-
+    parser.add_argument('--download', nargs='?', const='.', metavar='PATH', help='Download filtered documents to specified path in batch mode (default: ./downloads)')
+    
     args = parser.parse_args()
 
     if args.batch:
@@ -1263,7 +1264,7 @@ def main():
                 if args.index_file:
                     manager.download_meeting_index(args.index_file)
 
-                company = args.company or manager.my_company
+                company = args.company or None
 
                 manager.filtered_documents = manager.documents_df
 
@@ -1276,6 +1277,9 @@ def main():
                     company_name=company
                 )
 
+                if args.download:
+                    manager.download_documents(manager.filtered_documents, download_path=args.download)
+                
                 filename = manager.save_markdown_table(markdown_content)
                 print(f"Created {filename}")
         except Exception as e:
