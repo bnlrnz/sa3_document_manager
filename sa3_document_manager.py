@@ -441,7 +441,7 @@ class SA3DocumentManager:
 
         # Apply agenda item filter
         if filters.get('agenda') and 'Agenda item' in filtered_df.columns:
-            filtered_df = filtered_df[filtered_df['Agenda item'].isin(filters['agenda'])]
+            filtered_df = filtered_df[filtered_df['Agenda item'] == filters['agenda']]
 
         # Apply agenda description keyword filter
         if filters.get('agenda_desc') and 'Agenda item description' in filtered_df.columns:
@@ -756,13 +756,20 @@ class SA3DocumentManager:
         
         if operator == '=':
             values = self.parse_filter_keywords(value)
-            if len(values) == 1:
-                condition = self.documents_df[column_name].str.contains(values[0], case=False, na=False)
+            # Exact match for agenda items; string contains for free-text fields
+            if field == 'agenda':
+                # Convert both column and filter values to string to ensure type compatibility
+                col_as_str = self.documents_df[column_name].astype(str).str.strip()
+                clean_values = [str(v).strip() for v in values]
+                condition = col_as_str.isin(clean_values)
             else:
-                conditions = [self.documents_df[column_name].str.contains(val, case=False, na=False) for val in values]
-                condition = conditions[0]
-                for cond in conditions[1:]:
-                    condition = condition | cond
+                if len(values) == 1:
+                    condition = self.documents_df[column_name].str.contains(values[0], case=False, na=False)
+                else:
+                    conditions = [self.documents_df[column_name].str.contains(val, case=False, na=False) for val in values]
+                    condition = conditions[0]
+                    for cond in conditions[1:]:
+                        condition = condition | cond
         else:
             raise ValueError(f"Unsupported operator: {operator}")
         
