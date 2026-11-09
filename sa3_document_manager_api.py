@@ -506,13 +506,14 @@ def webui():
                 options = manager.get_filter_options()
                 context['filter_options'] = options
 
-                # Format filter options as text
+                # Format filter options as text (same layout as the GUI)
                 options_text = []
 
-                # Agenda items with descriptions
-                if options.get('agenda'):
+                # Agenda items with descriptions - show all of them
+                agenda_items = options.get('agenda', [])
+                if agenda_items:
                     options_text.append("agenda:\tagenda_desc:")
-                    for ai in options['agenda'][:20]:  # Limit to first 20
+                    for ai in agenda_items:
                         rows = manager.documents_df.loc[manager.documents_df['Agenda item'] == ai]
                         if not rows.empty:
                             desc = rows.iloc[0].get('Agenda item description', '')
@@ -524,15 +525,16 @@ def webui():
                         continue
                     options_text.append(f"\n{key}:")
                     if key == 'source' and vals:
-                        # Split sources by comma
+                        # Split combined source cells into individual companies
                         all_sources = []
                         for v in vals:
-                            all_sources.extend(v.split(','))
-                        vals = sorted(list(set(all_sources)))[:50]
+                            all_sources.extend(part.strip() for part in v.split(','))
+                        vals = sorted(set(s for s in all_sources if s))
                     elif vals:
-                        vals = vals[:50]  # Limit display
+                        vals = sorted(set(str(v).strip() for v in vals if str(v).strip()))
 
                     if vals:
+                        # Show every available value - the panel is scrollable
                         options_text.append("  " + ", ".join(str(v) for v in vals))
                     else:
                         options_text.append("  (none)")
