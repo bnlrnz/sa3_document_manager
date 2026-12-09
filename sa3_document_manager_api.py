@@ -38,159 +38,209 @@ HTML_TEMPLATE = """
 <head>
     <title>3GPP SA3 Document Manager - Web UI</title>
     <style>
+        :root {
+            color-scheme: dark;
+            --bg: #121517; --panel: #1b1f22; --text: #e8ecef; --line: #2c3338;
+            --muted: #9ba3aa; --accent: #79c79b; --accent-soft: #193326;
+            --warn: #f0b36a; --warn-soft: #33240f;
+            --bad: #f07a72;
+        }
+        * { box-sizing: border-box; }
         body {
-            font-family: Arial, sans-serif;
-            max-width: 1200px;
+            margin: 0;
+            font: 15px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            background: var(--bg);
+            color: var(--text);
+        }
+        main {
+            max-width: 1040px;
             margin: 0 auto;
-            padding: 20px;
-            background-color: #f5f5f5;
+            padding: 2rem 1rem 4rem;
         }
         h1 {
-            color: #2c3e50;
-            border-bottom: 3px solid #3498db;
-            padding-bottom: 10px;
+            margin: 0 0 .25rem;
+            font-size: 1.6rem;
+            letter-spacing: -.02em;
+        }
+        .sub {
+            color: var(--muted);
+            margin: 0 0 1.5rem;
         }
         h2 {
-            color: #34495e;
-            margin-top: 20px;
+            font-size: 1.1rem;
+            margin: 0 0 .9rem;
         }
         .section {
-            background-color: white;
-            padding: 20px;
-            margin: 20px 0;
-            border-radius: 5px;
-            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            padding: 1.1rem 1.15rem;
+            margin: 1rem 0;
         }
         label {
-            font-weight: bold;
             display: block;
-            margin-top: 10px;
+            margin-top: .75rem;
+            color: var(--muted);
+            font-size: .85rem;
+            font-weight: 600;
+            letter-spacing: .02em;
         }
-        select, textarea {
+        select, textarea, input[type="text"], input[type="search"] {
             width: 100%;
-            padding: 8px;
-            margin-top: 5px;
-            border: 1px solid #ddd;
-            border-radius: 4px;
-            box-sizing: border-box;
+            padding: .5rem .65rem;
+            margin-top: .3rem;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            background: var(--bg);
+            color: var(--text);
+            font: inherit;
         }
         textarea {
-            font-family: monospace;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: .9rem;
             min-height: 80px;
+            resize: vertical;
+        }
+        select:focus, textarea:focus, input:focus {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px;
+            border-color: var(--accent);
+        }
+        select:disabled, textarea:disabled, input:disabled {
+            color: var(--muted);
+            cursor: not-allowed;
+            opacity: .7;
         }
         button {
-            background-color: #3498db;
-            color: white;
-            padding: 10px 20px;
-            border: none;
-            border-radius: 4px;
+            font: inherit;
+            padding: .45rem .9rem;
+            margin-top: .75rem;
+            margin-right: .35rem;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            background: var(--panel);
+            color: var(--text);
             cursor: pointer;
-            margin-top: 10px;
-            font-size: 14px;
-            margin-right: 5px;
         }
-        button:hover {
-            background-color: #2980b9;
+        button:hover:not(:disabled) {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+        button:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px;
         }
         button:disabled {
-            background-color: #95a5a6;
+            color: var(--muted);
             cursor: not-allowed;
+            opacity: .6;
         }
         .form-row {
             display: flex;
-            gap: 10px;
+            gap: .75rem;
             align-items: flex-end;
+            flex-wrap: wrap;
         }
         .form-row label {
-            flex: 1;
+            flex: 1 1 16rem;
             margin: 0;
         }
         .form-row select {
             margin: 0;
-            flex: 1;
+            flex: 1 1 18rem;
         }
         .form-row button {
             margin: 0;
             white-space: nowrap;
         }
         .status {
-            background-color: #ecf0f1;
-            padding: 10px;
-            border-radius: 4px;
-            margin: 10px 0;
-            font-family: monospace;
+            background: var(--bg);
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            padding: .65rem .8rem;
+            margin: .9rem 0 0;
+            color: var(--muted);
         }
+        .status strong { color: var(--text); }
         .filter-info {
-            background-color: #e8f4f8;
-            padding: 15px;
-            border-left: 4px solid #3498db;
-            margin: 10px 0;
-            font-size: 13px;
+            background: var(--accent-soft);
+            border-left: 3px solid var(--accent);
+            border-radius: 6px;
+            padding: .75rem .9rem;
+            margin: .5rem 0 1rem;
+            font-size: .86rem;
+            color: var(--muted);
         }
+        .filter-info strong { color: var(--text); }
+        .filter-info code { color: var(--accent); background: transparent; padding: 0; }
         .filter-options {
-            background-color: #f9f9f9;
-            padding: 10px;
-            border: 1px solid #ddd;
-            border-radius: 4px;
+            background: var(--bg);
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            padding: .65rem .8rem;
+            margin-top: .5rem;
             max-height: 300px;
             overflow-y: auto;
-            font-family: monospace;
-            font-size: 12px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: .8rem;
+            color: var(--muted);
             white-space: pre-wrap;
         }
-        .error {
-            background-color: #fee;
-            border-left: 4px solid #e74c3c;
-            padding: 10px;
-            margin: 10px 0;
-            color: #c0392b;
+        .error, .success {
+            border: 1px solid var(--line);
+            border-left: 3px solid var(--bad);
+            border-radius: 6px;
+            padding: .65rem .8rem;
+            margin: 1rem 0;
+            background: var(--panel);
         }
-        .success {
-            background-color: #efd;
-            border-left: 4px solid #27ae60;
-            padding: 10px;
-            margin: 10px 0;
-            color: #229954;
-        }
+        .error { border-left-color: var(--bad); color: var(--bad); }
+        .error strong { color: var(--text); }
+        .success { border-left-color: var(--accent); color: var(--accent); }
+        .success strong { color: var(--text); }
         pre {
-            background-color: #2c3e50;
-            color: #ecf0f1;
-            padding: 15px;
-            border-radius: 4px;
+            background: var(--bg);
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            padding: .8rem;
+            margin: 0;
+            color: var(--text);
             overflow-x: auto;
-            font-size: 12px;
+            font-size: .8rem;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
         }
-        details {
-            margin: 10px 0;
-        }
+        details { margin: .6rem 0 0; }
         summary {
             cursor: pointer;
-            font-weight: bold;
-            padding: 10px;
-            background-color: #f0f0f0;
-            border-radius: 4px;
+            color: var(--muted);
+            font-size: .85rem;
         }
-        summary:hover {
-            background-color: #e0e0e0;
-        }
+        summary:hover { color: var(--accent); }
+        summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
         code {
-            background-color: #f4f4f4;
-            padding: 2px 6px;
-            border-radius: 3px;
-            font-family: monospace;
+            background: var(--bg);
+            border: 1px solid var(--line);
+            border-radius: 4px;
+            padding: .05rem .3rem;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: .85em;
         }
         .loading {
             display: none;
-            color: #3498db;
+            color: var(--muted);
             font-style: italic;
         }
-        .loading.show {
-            display: inline;
+        .loading.show { display: inline; }
+        @media (max-width: 600px) {
+            .form-row { align-items: stretch; }
+            .form-row label, .form-row select, .form-row button { flex: 1 1 100%; }
         }
     </style>
 </head>
 <body>
-    <h1>📋 3GPP SA3 Document Manager - Web UI</h1>
+<main>
+    <h1>SA3 Document Manager</h1>
+    <p class="sub">Browse SA3 meetings, filter contributions, and generate markdown tables.</p>
 
     {% if error %}
     <div class="error">
@@ -276,6 +326,7 @@ HTML_TEMPLATE = """
     </div>
     {% endif %}
     {% endif %}
+</main>
 </body>
 </html>
 """
