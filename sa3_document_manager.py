@@ -22,13 +22,14 @@ Version: 3.5 - Final Production with Enhanced Keyword Filtering
 
 import pandas as pd
 import ftplib
+import os
 from pathlib import Path
 import re
 import sys
 from typing import List, Dict, Any, Optional
 import time
 import argparse
-from datetime import datetime
+from datetime import datetime, timezone
 import shlex
 
 class SA3DocumentManager:
@@ -252,24 +253,123 @@ class SA3DocumentManager:
             print(f"❌ Error listing directory: {str(e)}")
             return None
 
+    def _get_remote_mtime(self, ftp: ftplib.FTP, filename: str) -> Optional[float]:
+        """
+        Get the modification time of a remote file via FTP MDTM
+
+        Args:
+            ftp: Active FTP connection positioned in the file's directory
+            filename: Remote filename
+
+        Returns:
+            Modification time as a UTC POSIX timestamp, or None if unavailable
+        """
+        try:
+            response = ftp.sendcmd(f'MDTM {filename}')
+            # Typical response: '213 20250928092400'
+            timestamp = response.split()[-1]
+            remote_dt = datetime.strptime(timestamp, '%Y%m%d%H%M%S').replace(tzinfo=timezone.utc)
+            return remote_dt.timestamp()
+        except Exception as e:
+            print(f"⚠️  Could not determine remote modification time for {filename}: {str(e)}")
+            return None
+
+    def _load_index_file(self, local_filename: str) -> None:
+        """
+        Load an index file from disk into the documents DataFrame
+
+        Args:
+            local_filename: Local path of the Excel index file
+
+        Raises:
+            Exception: If the file cannot be read or parsed
+        """
+        self.documents_df = pd.read_excel(local_filename)
+
+        p = re.compile(r"((TR)?|(TS)?)( )?\d{2}\.\d{3}")
+
+        for index, row in self.documents_df.iterrows():
+            if isinstance(row['Spec'], float):  # falls back to float NaN if empty
+                result = p.search(row['Title'])
+                if result is None:
+                    continue
+                try:
+                    row['Spec'] = result.group(0)
+                except Exception as e:
+                    print(e)
+
+        print(f"   Found {len(self.documents_df)} documents")
+        print(f"   Columns: {list(self.documents_df.columns)}")
+
+        # Show a preview of the data structure
+        if len(self.documents_df) > 0:
+            print("\n📋 Document structure preview:")
+            preview_cols = ['TDoc', 'Title', 'Source'] if all(col in self.documents_df.columns for col in ['TDoc', 'Title', 'Source']) else self.documents_df.columns[:3]
+            print(self.documents_df[preview_cols].head(3).to_string(index=False))
+
+    def _use_cached_index(self, ftp: ftplib.FTP, remote_filename: str, local_filename: str) -> bool:
+        """
+        Check whether the locally cached index can be used instead of downloading
+
+        Uses the online file's MDTM timestamp: the cache is reused when it is at
+        least as new as the online file. If the cache is missing, stale or cannot
+        be read, False is returned so the caller downloads a fresh copy.
+
+        Args:
+            ftp: Active FTP connection positioned in the meeting Docs directory
+            remote_filename: Name of the index file on the FTP server
+            local_filename: Local cached index path
+
+        Returns:
+            True if the cached index was loaded successfully
+        """
+        if not os.path.exists(local_filename):
+            print(f"📦 No local cache found ({local_filename}); will download from server")
+            return False
+
+        remote_mtime = self._get_remote_mtime(ftp, remote_filename)
+        local_mtime = os.path.getmtime(local_filename)
+
+        if remote_mtime is not None and remote_mtime <= local_mtime:
+            print(f"📦 Local index cache is up to date: {local_filename}")
+            try:
+                self._load_index_file(local_filename)
+                return True
+            except Exception as e:
+                print(f"⚠️  Could not read cached index ({str(e)}); downloading a fresh copy")
+                return False
+
+        if remote_mtime is not None:
+            print(f"🔄 Online index is newer than local cache; downloading update")
+        else:
+            print("⚠️  Cannot compare versions; downloading to be safe")
+
+        return False
+
     def download_meeting_index(self, custom_filename: Optional[str] = None) -> bool:
         """
-        Download the Excel index file for the current meeting via FTP
+        Load the Excel index file for the current meeting, using a local cache when possible
+
+        Checks for a locally cached index, compares its modification time with the
+        online file, and only downloads when the online version is newer (or when
+        no usable cache exists).
 
         Args:
             custom_filename: Optional custom filename/path for the index file
 
         Returns:
-            True if downloaded successfully
+            True if the index is loaded successfully
 
         Raises:
-            Exception: If meeting not selected or FTP download fails
+            Exception: If meeting not selected or no index is available
         """
         if not self.current_meeting:
             raise Exception("No meeting selected. Please select a meeting first.")
 
+        local_filename = f"meeting_index_{self.current_meeting}.xlsx"
+
         try:
-            print(f"🔄 Connecting to FTP server to download meeting index...")
+            print(f"🔄 Connecting to FTP server to check meeting index...")
 
             with self.connect_ftp() as ftp:
                 # Try to change to the meeting Docs directory
@@ -299,47 +399,44 @@ class SA3DocumentManager:
                     if not filename_to_download:
                         raise Exception("No Excel (.xlsx) index file found in meeting directory")
 
+                # Reuse the cached copy when it is as new as the online version
+                if self._use_cached_index(ftp, filename_to_download, local_filename):
+                    return True
+
                 print(f"🔄 Downloading: {filename_to_download}")
 
-                local_filename = f"meeting_index_{self.current_meeting}.xlsx"
+                # Download to a temporary file first so a failed transfer cannot
+                # corrupt a previously cached index
+                tmp_filename = f"{local_filename}.part"
 
                 try:
-                    with open(local_filename, 'wb') as local_file:
+                    with open(tmp_filename, 'wb') as local_file:
                         ftp.retrbinary(f'RETR {filename_to_download}', local_file.write)
 
-                    # Load into DataFrame
-                    self.documents_df = pd.read_excel(local_filename)
-                    
-                    p = re.compile(r"((TR)?|(TS)?)( )?\d{2}\.\d{3}")
-                    
-                    for index, row in self.documents_df.iterrows():
-                        if isinstance(row['Spec'], float): # falls back to float NaN if empty
-                            result = p.search(row['Title'])
-                            if result is None:
-                                continue
-                            try:
-                                row['Spec'] = result.group(0)
-                            except Exception as e:
-                                print(e)
-                            
+                    os.replace(tmp_filename, local_filename)
+                    self._load_index_file(local_filename)
+
                     print(f"✅ Successfully downloaded and loaded {filename_to_download}")
-                    print(f"   Found {len(self.documents_df)} documents")
-                    print(f"   Columns: {list(self.documents_df.columns)}")
-
-                    # Show a preview of the data structure
-                    if len(self.documents_df) > 0:
-                        print("\n📋 Document structure preview:")
-                        preview_cols = ['TDoc', 'Title', 'Source'] if all(col in self.documents_df.columns for col in ['TDoc', 'Title', 'Source']) else self.documents_df.columns[:3]
-                        print(self.documents_df[preview_cols].head(3).to_string(index=False))
-
                     return True
 
                 except ftplib.error_perm as e:
                     raise Exception(f"Cannot download file '{filename_to_download}': {str(e)}")
                 except Exception as e:
                     raise Exception(f"Error processing {filename_to_download}: {str(e)}")
+                finally:
+                    if os.path.exists(tmp_filename):
+                        try:
+                            os.remove(tmp_filename)
+                        except OSError:
+                            pass
 
         except ftplib.all_errors as e:
+            # Fall back to the local cache when the server is unreachable
+            if os.path.exists(local_filename):
+                print(f"⚠️  FTP error: {str(e)}")
+                print(f"📦 Using local index cache: {local_filename}")
+                self._load_index_file(local_filename)
+                return True
             raise Exception(f"FTP error: {str(e)}")
         except Exception as e:
             if "No Excel" in str(e) or "Directory not accessible" in str(e) or "Cannot download file" in str(e):

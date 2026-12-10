@@ -473,7 +473,7 @@ def select_meeting(request, manager, context):
         try:
             logger.info(f"User selected meeting: {meeting}")
             manager.select_meeting(meeting)
-            context['success'] = f'Meeting {meeting} selected and index downloaded'
+            context['success'] = f'Meeting {meeting} selected and index loaded'
             context['selected_meeting'] = manager.current_meeting
             context['total_docs'] = len(manager.documents_df) if manager.documents_df is not None else 0
         except Exception as e:
