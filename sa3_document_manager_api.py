@@ -14,7 +14,10 @@ Version: 1.2 - REST API with Web UI (CSP-compliant)
 from flask import Flask, request, jsonify, Response, render_template_string
 from flask_cors import CORS
 import logging
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import Dict, Any
+import tomllib
 import traceback
 
 # Import your existing manager
@@ -30,6 +33,52 @@ logger = logging.getLogger(__name__)
 
 # Global manager instance
 manager = SA3DocumentManager()
+
+APP_NAME = "SA3 Document Manager"
+STATIC_VERSION = "1.2"
+INDEX_GLOB = "meeting_index_*.xlsx"
+
+
+def _read_version() -> str:
+    """Read the project version from pyproject.toml, falling back to a static value."""
+    pyproject = Path(__file__).resolve().parent / "pyproject.toml"
+    try:
+        with pyproject.open("rb") as fh:
+            data = tomllib.load(fh)
+    except (OSError, tomllib.TOMLDecodeError):
+        return STATIC_VERSION
+
+    project = data.get("project")
+    if isinstance(project, dict):
+        version = project.get("version")
+        if isinstance(version, str) and version.strip():
+            return version.strip()
+    return STATIC_VERSION
+
+
+APP_VERSION = _read_version()
+
+
+def _cached_index_manifest(directory: Path | None = None) -> Dict[str, Any]:
+    """Describe cached meeting indexes in a directory without any network access."""
+    directory = directory or Path.cwd()
+    indexes = []
+    for path in directory.glob(INDEX_GLOB):
+        try:
+            indexes.append((path, path.stat().st_mtime))
+        except OSError:
+            # A file can disappear between the glob and the stat; ignore it.
+            continue
+
+    if not indexes:
+        return {"updated_at": None, "count": 0}
+
+    newest_mtime = max(mtime for _, mtime in indexes)
+    return {
+        "updated_at": datetime.fromtimestamp(newest_mtime, tz=timezone.utc).isoformat(),
+        "count": len(indexes),
+    }
+
 
 # HTML Template for Web UI (CSP-safe - no inline JavaScript)
 HTML_TEMPLATE = """
@@ -340,6 +389,33 @@ def health_check():
         "version": "1.2"
     })
 
+
+@app.route('/api/status', methods=['GET'])
+def get_status():
+    """Machine-readable manifest of the app, its cached data, and public links."""
+    indexes = _cached_index_manifest()
+    if indexes["count"]:
+        noun = "index" if indexes["count"] == 1 else "indexes"
+        detail = f"{indexes['count']} cached meeting {noun} available."
+    else:
+        detail = "No cached meeting index found; select a meeting to download one."
+
+    return jsonify({
+        "name": APP_NAME,
+        "version": APP_VERSION,
+        "health": {"ok": True, "detail": detail},
+        "data": {
+            "updated_at": indexes["updated_at"],
+            "counts": {"indexes": indexes["count"]},
+        },
+        "capabilities": [],
+        "links": {
+            "home": "/",
+            "meetings": "/meetings",
+            "filter_options": "/filter_options",
+        },
+    })
+
 @app.route('/meetings', methods=['GET'])
 def get_meetings():
     """
@@ -622,6 +698,7 @@ if __name__ == '__main__':
     print("  GET  /          - Web UI (browser interface)")
     print("  GET  /webui     - Web UI (browser interface)")
     print("  GET  /health    - Health check")
+    print("  GET  /api/status - Machine-readable status manifest")
     print("  GET  /meetings  - List available meetings (API)")
     print("  POST /table     - Generate markdown table (API)")
     print("  GET  /filter_options - Get filter options (API)")

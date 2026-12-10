@@ -40,9 +40,18 @@ cd /var/www/sa3_document_manager
 
 - `GET /` or `/webui` — web UI
 - `GET /health` — health check
+- `GET /api/status` — machine-readable manifest: version, cached index count and
+  newest index timestamp, capabilities, and links. It never contacts the FTP
+  server.
 - `GET /meetings` — available meetings
 - `GET /filter_options` — filter options
 - `POST /table` — build a contribution table
+
+## Tests
+
+```bash
+nix develop --command python -m unittest discover -s tests
+```
 
 ## Requirements
 
