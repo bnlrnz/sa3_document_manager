@@ -86,6 +86,8 @@ HTML_TEMPLATE = """
 <html>
 <head>
     <title>3GPP SA3 Document Manager - Web UI</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+    <link rel="alternate icon" type="image/x-icon" href="{{ url_for('static', filename='favicon.ico') }}">
     <style>
         :root {
             color-scheme: dark;

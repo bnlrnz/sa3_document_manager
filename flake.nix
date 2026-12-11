@@ -43,6 +43,7 @@
                 sa3_document_manager_api.py \
                 wsgi.py \
                 $out/share/sa3-document-manager/
+              cp -r static $out/share/sa3-document-manager/
 
               makeWrapper ${runtimePython}/bin/gunicorn $out/bin/sa3-document-manager \
                 --add-flags "--pythonpath $out/share/sa3-document-manager"
