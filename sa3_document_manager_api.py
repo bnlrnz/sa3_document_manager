@@ -286,11 +286,18 @@ HTML_TEMPLATE = """
             .form-row { align-items: stretch; }
             .form-row label, .form-row select, .form-row button { flex: 1 1 100%; }
         }
+        .title-icon {
+            flex: none;
+            width: 1em;
+            height: 1em;
+            border-radius: 6px;
+            vertical-align: middle;
+        }
     </style>
 </head>
 <body>
 <main>
-    <h1>SA3 Document Manager</h1>
+    <h1><img class="title-icon" src="{{ url_for('static', filename='favicon.svg') }}" alt="" aria-hidden="true"> SA3 Document Manager</h1>
     <p class="sub">Browse SA3 meetings, filter contributions, and generate markdown tables.</p>
 
     {% if error %}
