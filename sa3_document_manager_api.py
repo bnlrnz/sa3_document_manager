@@ -557,10 +557,14 @@ def select_meeting(request, manager, context):
     if meeting:
         try:
             logger.info(f"User selected meeting: {meeting}")
-            manager.select_meeting(meeting)
-            context['success'] = f'Meeting {meeting} selected and index loaded'
+            loaded = manager.select_meeting(meeting)
             context['selected_meeting'] = manager.current_meeting
             context['total_docs'] = len(manager.documents_df) if manager.documents_df is not None else 0
+            if not loaded or manager.documents_df is None:
+                detail = getattr(manager, 'last_error', None) or 'index could not be loaded'
+                context['error'] = f'Failed to load index for meeting {meeting}: {detail}'
+            else:
+                context['success'] = f'Meeting {meeting} selected and index loaded'
         except Exception as e:
             logger.error(f"Error selecting meeting: {str(e)}")
             context['error'] = f'Failed to select meeting: {str(e)}'
@@ -603,7 +607,12 @@ def webui():
             if action == 'select_meeting':
                 select_meeting(request, manager, context)
             elif action == 'apply_filter':
-                select_meeting(request, manager, context)
+                meeting = request.form.get('meeting')
+                if meeting and meeting != manager.current_meeting:
+                    select_meeting(request, manager, context)
+                elif manager.current_meeting:
+                    context['selected_meeting'] = manager.current_meeting
+                    context['total_docs'] = len(manager.documents_df) if manager.documents_df is not None else 0
                 filter_str = request.form.get('filter', '').strip()
                 context['current_filter'] = filter_str
 

@@ -54,6 +54,7 @@ class SA3DocumentManager:
         self.filtered_documents = None
         self.cached_meetings = None
         self.filter_params = None
+        self.last_error = None
 
     def connect_ftp(self, timeout: int = 30) -> ftplib.FTP:
         """
@@ -68,15 +69,24 @@ class SA3DocumentManager:
         Raises:
             Exception: If FTP connection fails
         """
-        try:
+        last_exc = None
+        for attempt in range(1, 4):
             ftp = ftplib.FTP()
-            ftp.connect(self.ftp_server, timeout=timeout)
-            ftp.login()  # Anonymous login
-            print(f"✅ Connected to FTP server: {self.ftp_server}")
-            return ftp
-        except Exception as e:
-            print(f"❌ Failed to connect to FTP server: {str(e)}")
-            raise
+            try:
+                ftp.connect(self.ftp_server, timeout=timeout)
+                ftp.login()  # Anonymous login
+                print(f"✅ Connected to FTP server: {self.ftp_server}")
+                return ftp
+            except Exception as e:
+                last_exc = e
+                try:
+                    ftp.close()
+                except Exception:
+                    pass
+                print(f"❌ FTP connection attempt {attempt}/3 failed: {str(e)}")
+                if attempt < 3:
+                    time.sleep(2)
+        raise last_exc
 
     def parse_ftp_directory_for_meetings(self, directory_listing: List[str]) -> List[str]:
         """
@@ -193,9 +203,15 @@ class SA3DocumentManager:
             else:
                 meeting_identifier = f"TSGS3_{meeting_identifier}"
 
+        old_meeting = self.current_meeting
         self.current_meeting = meeting_identifier
         self.meeting_ftp_path = f"{self.base_ftp_path}/{meeting_identifier}/Docs"
         self.meeting_https_path = f"https://{self.ftp_server}{self.base_ftp_path}/{meeting_identifier}/Docs"
+        self.last_error = None
+        if old_meeting != meeting_identifier:
+            # Do not leave another meeting's documents loaded for this meeting.
+            self.documents_df = None
+            self.filtered_documents = None
 
         print(f"✅ Selected meeting: {self.current_meeting}")
         print(f"   FTP path: {self.ftp_server}{self.meeting_ftp_path}")
@@ -204,12 +220,15 @@ class SA3DocumentManager:
         print("\n🔄 Automatically downloading index file...")
         try:
             self.download_meeting_index()
+            if self.documents_df is None:
+                raise Exception("Index file loaded but no document data is available")
             print("✅ Index file downloaded automatically after meeting selection")
             return True
         except Exception as e:
+            self.last_error = str(e)
             print(f"⚠️  Could not automatically download index: {str(e)}")
             print("💡 You can manually download with 'get_index' or 'get_index <filename>'")
-            return True  # Still return True as meeting selection succeeded
+            return False
 
     def find_index_file(self, ftp: ftplib.FTP) -> Optional[str]:
         """
